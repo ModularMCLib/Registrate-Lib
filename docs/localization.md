@@ -92,26 +92,26 @@ DataGen 用模组当前选中的源文本核对修订。源文本变化会将译
 在类上用 `@TransPrefix(modId = "mymod")` 声明一次所属 Mod，字段用 `@Trans` 提供源文本和可选译文。注解上的显式 `modId` 优先。单 Mod 文件可省略 `modId`。DataGen 使用最终所属 Mod 的源 Locale。
 
 ```java
-@TransPrefix(modId = "mymod")
+@TransPrefix(modId = "mymod", valuePrefix = "gui.mymod")
 final class Labels {
     @Trans(source = "Enable")
-    static final Component ENABLE = Component.translatable("gui.mymod.enable");
+    static final String ENABLE = "enable";
 
-    @Trans(namePrefix = "gui.mymod.power", source = "Standby")
+    @Trans(namePrefix = "power", source = "Standby")
     static final String standby = "gui.mymod.power.standby";
 
-    @Trans(valuePrefix = "gui.mymod.tier", source = "Low voltage")
+    @Trans(valuePrefix = "tier", source = "Low voltage")
     static final String LOW_VOLTAGE = "lv";
 }
 ```
 
-上面的键依次为 `gui.mymod.enable`、`gui.mymod.power.standby` 和 `gui.mymod.tier.lv`。字段的取键顺序为显式 `key`、字段前缀、类级前缀、字段值本身。每一级前缀都优先用 `namePrefix` 拼接原样的 JVM 字段名，否则用 `valuePrefix` 拼接从字段值取得的键。共享前缀可写在类上，例如 `@TransPrefix(modId = "mymod", namePrefix = "gui.mymod.power")`。
+上面的键依次为 `gui.mymod.enable`、`gui.mymod.power.standby` 和 `gui.mymod.tier.lv`。省略显式 `key` 时，按类前缀、字段前缀、后缀的顺序拼接。`namePrefix` 使用原样的 JVM 字段名作后缀，`valuePrefix` 使用从字段值取得的键。优先由字段前缀决定后缀来源，字段省略前缀时沿用类级规则。每一级同时指定两种前缀时优先使用 `namePrefix`。两级均省略时直接从字段值取键。
 
 按值取键支持 Java `static final String` 常量、Kotlin `const val` 和用 `Component.translatable("键")` 直接初始化的静态常量字段。动态构造的值可显式填写 `key`。类型上的 `@Trans` 需要显式 `key`。
 
-已有的类级 `@TransVariants` 也可为字段提供前缀。它默认使用 JVM 字段名，设置 `useFieldValues = true` 后改用字段值。通过类级注解推导键的字段可以继承类上的 `namespace`，字段上的显式值优先，默认取所属 Mod 的 ID。
+通过前缀或字段值推导键的字段可使用 `@TransPrefix` 中的 `namespace`。字段上的显式 `namespace` 优先，默认取所属 Mod 的 ID。
 
-也可以在 `@TransVariants` 的 `value` 数组中直接列出变体。
+使用 `@TransVariants` 的 `value` 数组声明一组变体。每个变体的键由 `keyPrefix` 和变体 ID 拼接。
 
 ```java
 @TransVariants(keyPrefix = "gui.mymod.power", value = {

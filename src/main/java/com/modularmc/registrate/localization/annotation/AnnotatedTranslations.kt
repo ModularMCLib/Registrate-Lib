@@ -44,25 +44,18 @@ internal object AnnotatedTranslations {
 		}
 
 		val annotations = modFile.file.scanResult.annotations
-		val classDeclarations = annotations.asSequence()
-			.filter { it.targetType() == ElementType.TYPE && (it.annotationType() == trans || it.annotationType() == transPrefix || it.annotationType() == transVariants) }
-			.groupBy { it.clazz() }
+		val scopes = annotations.asSequence()
+			.filter { it.annotationType() == transPrefix }
+			.associate { it.clazz() to it.annotationData() }
 		val fieldKeys = HashMap<Type, Map<String, String>>()
 		for (annotation in annotations) {
 			val type = annotation.annotationType()
 			if (type != trans && type != transVariants) continue
 			val values = annotation.annotationData()
 			val field = annotation.targetType() == ElementType.FIELD
-			val classAnnotations = classDeclarations[annotation.clazz()].orEmpty()
-			val scope = classAnnotations.firstOrNull { it.annotationType() == transPrefix }?.annotationData()
+			val scope = scopes[annotation.clazz()]
 			val declaredModId = (values["modId"] as String?).orEmpty()
 				.ifEmpty { (scope?.get("modId") as String?).orEmpty() }
-				.ifEmpty {
-					if (!field) return@ifEmpty ""
-					val classModIds = classAnnotations.mapNotNull { (it.annotationData()["modId"] as String?)?.takeIf(String::isNotEmpty) }.distinct()
-					check(classModIds.size <= 1) { "${annotation.location()} must declare modId because its class declares different modIds: $classModIds" }
-					classModIds.firstOrNull().orEmpty()
-				}
 			if (declaredModId.isEmpty()) {
 				check(singleModFile) { "${annotation.location()} must declare modId because its file contains multiple mods" }
 			} else if (declaredModId != modId) {
@@ -70,49 +63,41 @@ internal object AnnotatedTranslations {
 			}
 
 			val explicitKey = values["key"] as String?
-			val fieldNamePrefix = (values["namePrefix"] as String?).orEmpty()
-			val fieldValuePrefix = (values["valuePrefix"] as String?).orEmpty()
-			val useClassGroup = type == trans && field && explicitKey == null && fieldNamePrefix.isEmpty() && fieldValuePrefix.isEmpty()
-			val classScope = scope.takeIf { useClassGroup }
-			val namePrefix = fieldNamePrefix.ifEmpty { (classScope?.get("namePrefix") as String?).orEmpty() }
-			val valuePrefix = fieldValuePrefix.ifEmpty { (classScope?.get("valuePrefix") as String?).orEmpty() }
-			val group = if (useClassGroup && namePrefix.isEmpty() && valuePrefix.isEmpty()) {
-				classAnnotations.firstOrNull { it.annotationType() == transVariants }?.annotationData()
-			} else {
-				null
-			}
+			val classScope = scope.takeIf { type == trans && field && explicitKey == null }
 			val namespace = (values["namespace"] as String?).orEmpty()
 				.ifEmpty { (classScope?.get("namespace") as String?).orEmpty() }
-				.ifEmpty { (group?.get("namespace") as String?).orEmpty() }
 				.ifEmpty { modId }
 			val location = annotation.location()
 			if (type == trans) {
 				val key = explicitKey ?: run {
 					check(field) { "@Trans $location must declare key" }
 					val memberName = annotation.memberName()
-					val groupPrefix = group?.get("keyPrefix") as String?
-					when {
-						namePrefix.isNotEmpty() -> prefixed(namePrefix, memberName)
-
-						groupPrefix != null && group["useFieldValues"] != true -> prefixed(groupPrefix, memberName)
-
-						else -> {
-							val keys = fieldKeys.getOrPut(annotation.clazz()) {
-								FieldTranslationKeys.read(modFile.file.findResource("${annotation.clazz().internalName}.class"))
-							}
-							val value = keys[memberName]
-							check(!value.isNullOrEmpty()) {
-								"@Trans $location requires a non-empty String constant or a field initialized by Component.translatable with a constant key"
-							}
-							val prefix = groupPrefix ?: valuePrefix
-							if (prefix.isEmpty()) value else prefixed(prefix, value)
+					val classNamePrefix = (classScope?.get("namePrefix") as String?).orEmpty()
+					val fieldNamePrefix = (values["namePrefix"] as String?).orEmpty()
+					val fieldValuePrefix = (values["valuePrefix"] as String?).orEmpty()
+					val useFieldName = fieldNamePrefix.isNotEmpty() || (fieldValuePrefix.isEmpty() && classNamePrefix.isNotEmpty())
+					val suffix = if (useFieldName) {
+						memberName
+					} else {
+						val keys = fieldKeys.getOrPut(annotation.clazz()) {
+							FieldTranslationKeys.read(modFile.file.findResource("${annotation.clazz().internalName}.class"))
 						}
+						val value = keys[memberName]
+						check(!value.isNullOrEmpty()) {
+							"@Trans $location requires a non-empty String constant or a field initialized by Component.translatable with a constant key"
+						}
+						value
 					}
+					val classPrefix = classNamePrefix.ifEmpty { (classScope?.get("valuePrefix") as String?).orEmpty() }
+					val fieldPrefix = fieldNamePrefix.ifEmpty { fieldValuePrefix }
+					val fieldKey = if (fieldPrefix.isEmpty()) suffix else prefixed(fieldPrefix, suffix)
+					if (classPrefix.isEmpty()) fieldKey else prefixed(classPrefix, fieldKey)
 				}
 				add(namespace, key, values, "@Trans $location")
 			} else {
 				val keyPrefix = values["keyPrefix"] as String
-				for (variant in (values["value"] as List<*>?).orEmpty()) {
+				val variants = checkNotNull(values["value"] as List<*>?) { "@TransVariants $location must declare variants. Use @TransPrefix for field defaults." }
+				for (variant in variants) {
 					variant as Map<*, *>
 					val id = variant["id"] as String
 					add(namespace, prefixed(keyPrefix, id), variant, "@TransVariants $location [$id]")

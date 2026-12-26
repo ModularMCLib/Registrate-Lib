@@ -1,9 +1,9 @@
 package com.modularmc.registrate.localization.annotation
 
 /**
- * 为类及其字段上的本地化注解提供默认模组 ID。
- * 字段省略键和前缀时可使用 [namePrefix] 加 JVM 字段名，或使用 [valuePrefix] 加从字段值取得的键。
- * 同时填写两个前缀时优先使用 [namePrefix]。
+ * 为类及其字段上的本地化注解提供默认模组 ID，并为 [Trans] 字段提供公共键前缀。
+ * [namePrefix] 默认使用 JVM 字段名作后缀，[valuePrefix] 默认使用字段值。
+ * 同时填写两个前缀时优先使用 [namePrefix]。字段前缀可补充类前缀，并决定使用哪一种后缀。
  */
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.CLASS)
