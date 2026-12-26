@@ -80,7 +80,11 @@ internal object AnnotatedTranslations {
 						memberName
 					} else {
 						val keys = fieldKeys.getOrPut(annotation.clazz()) {
-							FieldTranslationKeys.read(modFile.file.findResource("${annotation.clazz().internalName}.class"))
+							val resource = "${annotation.clazz().internalName}.class"
+							val stream = checkNotNull(modFile.file.contents.openFile(resource)) {
+								"@Trans $location could not find $resource in ${modFile.file.fileName}"
+							}
+							stream.use(FieldTranslationKeys::read)
 						}
 						val value = keys[memberName]
 						check(!value.isNullOrEmpty()) {

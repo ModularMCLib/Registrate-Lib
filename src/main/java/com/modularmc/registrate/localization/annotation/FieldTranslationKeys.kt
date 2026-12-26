@@ -14,8 +14,7 @@ import org.objectweb.asm.tree.LdcInsnNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
 
-import java.nio.file.Files
-import java.nio.file.Path
+import java.io.InputStream
 
 /** 从字段常量或直接调用 Component.translatable 的静态初始化中读取键。 */
 internal object FieldTranslationKeys {
@@ -23,10 +22,10 @@ internal object FieldTranslationKeys {
 	private val mutableComponent = Type.getType(MutableComponent::class.java)
 	private val translatable = Type.getMethodDescriptor(mutableComponent, Type.getType(String::class.java))
 
-	fun read(path: Path): Map<String, String> {
+	fun read(stream: InputStream): Map<String, String> {
 		val keys = HashMap<String, String>()
 		val componentFields = HashSet<String>()
-		val reader = Files.newInputStream(path).use { ClassReader(it) }
+		val reader = ClassReader(stream)
 		reader.accept(
 			object : ClassVisitor(Opcodes.ASM9) {
 				override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor? {
@@ -63,7 +62,16 @@ internal object FieldTranslationKeys {
 	}
 
 	private fun componentKey(store: FieldInsnNode): String? {
-		val call = store.previous as? MethodInsnNode ?: return null
+		var call = store.previous as? MethodInsnNode ?: return null
+		// Kotlin 在存储 Java 方法的非空返回值前可能插入 DUP、提示文本和空值检查。
+		if (call.opcode == Opcodes.INVOKESTATIC && call.owner == "kotlin/jvm/internal/Intrinsics" &&
+			call.name == "checkNotNullExpressionValue" && call.desc == "(Ljava/lang/Object;Ljava/lang/String;)V"
+		) {
+			val message = call.previous as? LdcInsnNode ?: return null
+			val duplicate = message.previous
+			if (message.cst !is String || duplicate?.opcode != Opcodes.DUP) return null
+			call = duplicate.previous as? MethodInsnNode ?: return null
+		}
 		if (call.opcode != Opcodes.INVOKESTATIC || call.owner != component.internalName || call.name != "translatable" || call.desc != translatable) return null
 		return (call.previous as? LdcInsnNode)?.cst as? String
 	}
