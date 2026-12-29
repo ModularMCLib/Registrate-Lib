@@ -12,6 +12,8 @@ import net.neoforged.fml.ModList
 import net.neoforged.fml.loading.modscan.ModAnnotation.EnumHolder
 import net.neoforged.neoforgespi.language.ModFileScanData.AnnotationData
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
 import org.objectweb.asm.Type
 
 import java.lang.annotation.ElementType
@@ -22,6 +24,8 @@ internal object AnnotatedTranslations {
 	private val trans = Type.getType(Trans::class.java)
 	private val transPrefix = Type.getType(TransPrefix::class.java)
 	private val transVariants = Type.getType(TransVariants::class.java)
+	private val variant = Type.getType(Variant::class.java)
+	private val repeatedVariants = Type.getType(Variant.Container::class.java)
 
 	fun collect(owner: AbstractRegistrate<*>, locale: MinecraftLocale, registry: TranslationRegistry) {
 		val modId = owner.modid
@@ -44,14 +48,21 @@ internal object AnnotatedTranslations {
 		}
 
 		val annotations = modFile.file.scanResult.annotations
-		val scopes = annotations.asSequence()
-			.filter { it.annotationType() == transPrefix }
-			.associate { it.clazz() to it.annotationData() }
+		val scopes = Object2ObjectOpenHashMap<Type, Map<*, *>>()
+		// NeoForge 也会把容器内的注解单独列出。按引用排除这些条目，保留其他位置内容相同的独立声明。
+		val nestedVariants = ReferenceOpenHashSet<Any>()
+		for (annotation in annotations) {
+			when (annotation.annotationType()) {
+				transPrefix -> scopes[annotation.clazz()] = annotation.annotationData()
+				transVariants, repeatedVariants -> (annotation.annotationData()["value"] as List<*>?)?.let { nestedVariants.addAll(it) }
+			}
+		}
 		val fieldKeys = HashMap<Type, Map<String, String>>()
 		for (annotation in annotations) {
 			val type = annotation.annotationType()
-			if (type != trans && type != transVariants) continue
+			if (type != trans && type != transVariants && type != variant && type != repeatedVariants) continue
 			val values = annotation.annotationData()
+			if (type == variant && values in nestedVariants) continue
 			val field = annotation.targetType() == ElementType.FIELD
 			val scope = scopes[annotation.clazz()]
 			val declaredModId = (values["modId"] as String?).orEmpty()
@@ -63,7 +74,10 @@ internal object AnnotatedTranslations {
 			}
 
 			val explicitKey = values["key"] as String?
-			val classScope = scope.takeIf { type == trans && field && explicitKey == null }
+			val keyPrefix = (values["keyPrefix"] as String?).orEmpty()
+			val classScope = scope.takeIf { explicitKey == null && keyPrefix.isEmpty() }
+			val classNamePrefix = (classScope?.get("namePrefix") as String?).orEmpty()
+			val classPrefix = classNamePrefix.ifEmpty { (classScope?.get("valuePrefix") as String?).orEmpty() }
 			val namespace = (values["namespace"] as String?).orEmpty()
 				.ifEmpty { (classScope?.get("namespace") as String?).orEmpty() }
 				.ifEmpty { modId }
@@ -72,7 +86,6 @@ internal object AnnotatedTranslations {
 				val key = explicitKey ?: run {
 					check(field) { "@Trans $location must declare key" }
 					val memberName = annotation.memberName()
-					val classNamePrefix = (classScope?.get("namePrefix") as String?).orEmpty()
 					val fieldNamePrefix = (values["namePrefix"] as String?).orEmpty()
 					val fieldValuePrefix = (values["valuePrefix"] as String?).orEmpty()
 					val useFieldName = fieldNamePrefix.isNotEmpty() || (fieldValuePrefix.isEmpty() && classNamePrefix.isNotEmpty())
@@ -88,25 +101,32 @@ internal object AnnotatedTranslations {
 						}
 						value
 					}
-					val classPrefix = classNamePrefix.ifEmpty { (classScope?.get("valuePrefix") as String?).orEmpty() }
-					val fieldPrefix = fieldNamePrefix.ifEmpty { fieldValuePrefix }
-					val fieldKey = if (fieldPrefix.isEmpty()) suffix else prefixed(fieldPrefix, suffix)
-					if (classPrefix.isEmpty()) fieldKey else prefixed(classPrefix, fieldKey)
+					val fieldKey = prefixed(fieldNamePrefix.ifEmpty { fieldValuePrefix }, suffix)
+					prefixed(classPrefix, fieldKey)
 				}
 				add(namespace, key, values, "@Trans $location")
 			} else {
-				val keyPrefix = values["keyPrefix"] as String
-				val variants = checkNotNull(values["value"] as List<*>?) { "@TransVariants $location must declare variants. Use @TransPrefix for field defaults." }
-				for (variant in variants) {
-					variant as Map<*, *>
-					val id = variant["id"] as String
-					add(namespace, prefixed(keyPrefix, id), variant, "@TransVariants $location [$id]")
+				val prefix = keyPrefix.ifEmpty { classPrefix }
+				val origin = if (type == transVariants) "@TransVariants" else "@Variant"
+				fun addVariant(entry: Map<*, *>) {
+					val id = entry["id"] as String
+					add(namespace, prefixed(prefix, id), entry, "$origin $location [$id]")
+				}
+				if (type == variant) {
+					addVariant(values)
+				} else {
+					val variants = checkNotNull(values["value"] as List<*>?) { "$origin $location must declare variants. Use @TransPrefix for field defaults." }
+					for (entry in variants) addVariant(entry as Map<*, *>)
 				}
 			}
 		}
 	}
 
-	private fun prefixed(prefix: String, suffix: String): String = if (prefix.endsWith('.')) "$prefix$suffix" else "$prefix.$suffix"
+	private fun prefixed(prefix: String, suffix: String): String = when {
+		prefix.isEmpty() -> suffix
+		prefix.endsWith('.') -> "$prefix$suffix"
+		else -> "$prefix.$suffix"
+	}
 
 	private fun AnnotationData.location(): String {
 		val className = clazz().className

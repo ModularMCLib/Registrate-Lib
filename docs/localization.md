@@ -111,7 +111,20 @@ final class Labels {
 
 通过前缀或字段值推导键的字段可使用 `@TransPrefix` 中的 `namespace`。字段上的显式 `namespace` 优先，默认取所属 Mod 的 ID。
 
-使用 `@TransVariants` 的 `value` 数组声明一组变体。每个变体的键由 `keyPrefix` 和变体 ID 拼接。
+同一控件的多条文案可以直接在字段上重复声明 `@Variant`。类上也可以单独或重复声明。变体继承 `@TransPrefix` 的公共前缀和 `namespace`。无论使用 `namePrefix` 还是 `valuePrefix`，后缀都取 `id`，不读取字段名或字段值。没有公共前缀时，`id` 就是完整键。
+
+```kotlin
+@TransPrefix(valuePrefix = "gui.mymod.power")
+class PowerPanel {
+    @field:Variant(id = "low", source = "Low power")
+    @field:Variant(id = "high", source = "High power")
+    private var power = 0
+}
+```
+
+上例生成 `gui.mymod.power.low` 和 `gui.mymod.power.high`。Java 中直接在字段上写一个或多个 `@Variant` 即可。Kotlin 属性需要有后备字段。
+
+需要为整组文案指定 `modId`、`namespace` 或不同前缀时，可用 `@TransVariants`。省略 `keyPrefix` 时与直接声明 `@Variant` 一样继承类级设置。显式指定非空 `keyPrefix` 时沿用原有行为，使用该完整前缀，`namespace` 默认取所属 Mod 的 ID。
 
 ```java
 @TransVariants(keyPrefix = "gui.mymod.power", value = {
@@ -125,7 +138,7 @@ final class Labels {
 }
 ```
 
-Kotlin 中可在带有后备字段的属性上直接使用 `@Trans` 或 `@TransVariants`。变体的 Key 由前缀和 ID 拼接，例如 `gui.mymod.power.low`。同一命名空间、Key 和 Locale 下，同级异值声明会报告双方来源，并用类名、字段名和变体 ID 定位注解。`%s` 的隐式索引按出现顺序分配，译文可用 `%1$s` 等显式索引重排。
+同一命名空间、Key 和 Locale 下，同级异值声明会报告双方来源，并用类名、字段名和变体 ID 定位注解。`%s` 的隐式索引按出现顺序分配，译文可用 `%1$s` 等显式索引重排。
 
 ## 注册兼容性
 
