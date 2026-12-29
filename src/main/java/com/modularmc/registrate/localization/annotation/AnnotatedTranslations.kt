@@ -75,7 +75,8 @@ internal object AnnotatedTranslations {
 
 			val explicitKey = values["key"] as String?
 			val keyPrefix = (values["keyPrefix"] as String?).orEmpty()
-			val classScope = scope.takeIf { explicitKey == null && keyPrefix.isEmpty() }
+			val absolutePrefix = keyPrefix.isNotEmpty() && (!field || '.' in keyPrefix.removeSuffix("."))
+			val classScope = scope.takeIf { explicitKey == null && !absolutePrefix }
 			val classNamePrefix = (classScope?.get("namePrefix") as String?).orEmpty()
 			val classPrefix = classNamePrefix.ifEmpty { (classScope?.get("valuePrefix") as String?).orEmpty() }
 			val namespace = (values["namespace"] as String?).orEmpty()
@@ -106,7 +107,7 @@ internal object AnnotatedTranslations {
 				}
 				add(namespace, key, values, "@Trans $location")
 			} else {
-				val prefix = keyPrefix.ifEmpty { classPrefix }
+				val prefix = if (keyPrefix.isEmpty()) classPrefix else prefixed(classPrefix, keyPrefix)
 				val origin = if (type == transVariants) "@TransVariants" else "@Variant"
 				fun addVariant(entry: Map<*, *>) {
 					val id = entry["id"] as String

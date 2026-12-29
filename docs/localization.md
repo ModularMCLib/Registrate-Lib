@@ -124,7 +124,22 @@ class PowerPanel {
 
 上例生成 `gui.mymod.power.low` 和 `gui.mymod.power.high`。Java 中直接在字段上写一个或多个 `@Variant` 即可。Kotlin 属性需要有后备字段。
 
-需要为整组文案指定 `modId`、`namespace` 或不同前缀时，可用 `@TransVariants`。省略 `keyPrefix` 时与直接声明 `@Variant` 一样继承类级设置。显式指定非空 `keyPrefix` 时沿用原有行为，使用该完整前缀，`namespace` 默认取所属 Mod 的 ID。
+需要为整组文案指定 `modId`、`namespace` 或前缀时，可用 `@TransVariants`。省略 `keyPrefix` 时与直接声明 `@Variant` 一样继承类级设置。
+
+字段上的单段 `keyPrefix` 会接在类前缀后，并继承类上的 `namespace`。例如下面的字段生成 `gui.mymod.preview.material.count` 和 `gui.mymod.preview.material.name`。
+
+```kotlin
+@TransPrefix(valuePrefix = "gui.mymod.preview")
+class Preview {
+    @field:TransVariants(keyPrefix = "material", value = [
+        Variant(id = "count", source = "Count"),
+        Variant(id = "name", source = "Name"),
+    ])
+    private var material = 0
+}
+```
+
+字段上的多段前缀（如 `gui.mymod.menu`）和类上显式指定的非空前缀仍按完整前缀处理，`namespace` 默认取所属 Mod 的 ID。末尾的点不计入分段。显式指定的 `namespace` 始终优先。
 
 ```java
 @TransVariants(keyPrefix = "gui.mymod.power", value = {
