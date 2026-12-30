@@ -132,7 +132,7 @@ public static final BlockEntry<MyStairsBlock> MY_STAIRS = REGISTRATE.block("my_s
 这个自定义版本会创建 BlockItem（含默认模型和语言条目）、将方块添加到标签、配置楼梯属性方块状态，并添加自定义本地化。  
 This customized version will create a BlockItem (with its own default model and lang entry), add the block to a tag, configure the blockstate for stair properties, and add a custom localization.
 
-源语言、译文和注解处理器的接入方式见 [本地化与迁移](docs/localization.md)。
+源语言、译文和自定义语言注解的用法见 [本地化与迁移](docs/localization.md)。
 
 <!-- 有关不同 API 和方法的概述，请查阅 [Javadocs](https://ci.tterrag.com/job/Registrate/job/1.21/javadoc/)。 -->
 有关不同 API 和方法的概述，请查阅 Javadocs（待定）。更高级的用法请阅读 [维基](https://github.com/ModularMCLib/RegistrateLib/wiki)（编写中）。  
