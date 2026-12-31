@@ -12,7 +12,7 @@ RegistrateLib has a built-in automatic data generation system. When you register
 
 | 类型 / Type          | 类 / Class                                             | 描述 / Description                       |
 |--------------------|-------------------------------------------------------|----------------------------------------|
-| `DYNAMIC`          | `RegistrateDatapackProvider`                          | 动态数据包注册表 / Dynamic datapack registries |
+| `DYNAMIC`          | `DatapackRegistryGatherer`                            | 世界、维度和可重载注册表 / World, dimension and reloadable registries |
 | `DATA_MAP`         | `RegistrateDataMapProvider`                           | 数据映射 / Data maps                       |
 | `RECIPE`          | `RegistrateRecipeProvider`                            | 配方 / Recipes                            |
 | `ADVANCEMENT`      | `RegistrateAdvancementProvider`                       | 进度 / Advancements                      |
@@ -112,14 +112,14 @@ REGISTRATE.item("my_item", Item::new)
 
 ### 手动使用 / Manual Usage
 
-26.2 的 `TagAppender<T>` 接收 `ResourceKey<T>`。给物品标签添加条目时，使用物品的注册键。内置和动态注册表都通过 `ProviderType.registerTag(providerName, typeName, registryKey)` 登记标签提供者。
+`TagAppender<T>` 接收 `ResourceKey<T>`。26.3 中使用 `entry.key()` 取得非空注册键。内置和动态注册表都通过 `ProviderType.registerTag(providerName, typeName, registryKey)` 登记标签提供者。
 
-In 26.2, `TagAppender<T>` takes a `ResourceKey<T>`. Use an item key for an item tag. Register tag providers for both built-in and dynamic registries with `ProviderType.registerTag(providerName, typeName, registryKey)`.
+`TagAppender<T>` takes a `ResourceKey<T>`. In 26.3, use `entry.key()` for a non-null registry key. Register tag providers for both built-in and dynamic registries with `ProviderType.registerTag(providerName, typeName, registryKey)`.
 
 ```java
 ItemEntry<Item> myItem = REGISTRATE.item("my_item", Item::new).register();
 REGISTRATE.addDataGenerator(ProviderType.ITEM_TAGS, provider -> {
-    provider.tag(ItemTags.BEDS).add(myItem.getKey());
+    provider.tag(ItemTags.BEDS).add(myItem.key());
 });
 ```
 
@@ -180,6 +180,19 @@ REGISTRATE.block("my_block", MyBlock::new)
 | `trapDoor(...)`                                                    | 活板门配方 / Trapdoor recipe                       |
 | `hangingSign(result, ingredient)`                                    | 按持有原料的条件解锁并保存悬挂式告示牌配方 / Save a hanging sign recipe unlocked by the input item |
 | `hangingSignBuilder(result, ingredient)`                             | 传入 `Ingredient`，设置解锁条件后调用 `save` / Pass an `Ingredient`, set the unlock criteria, then call `save` |
+| `carpetBuilder(category, result, base)`                               | 用 `Ingredient` 构建地毯配方 / Build a carpet recipe from an `Ingredient` |
+| `cushionRecipe(woolSlab, result)`                                      | 用羊毛台阶生成坐垫配方 / Save a cushion recipe using a wool slab |
+
+26.3 在同一轮注册配方和对应的解锁进度。`.save(prov)` 用法不变。若配方仅在指定模组加载时生效，可将条件传入 `prov.withConditions(...)`，解锁进度会继承该条件。
+
+In 26.3, recipes and their unlock advancements are registered together. Keep using `.save(prov)` for unconditional recipes. For a mod-dependent recipe, pass the condition to `prov.withConditions(...)` so it also applies to the unlock advancement.
+
+```java
+REGISTRATE.addDataGenerator(ProviderType.RECIPE, prov ->
+    prov.carpetBuilder(RecipeCategory.DECORATIONS, Items.CARPET.white(), Ingredient.of(Items.WOOL.white()))
+        .unlockedBy("has_wool", prov.has(Items.WOOL.white()))
+        .save(prov.withConditions(new ModLoadedCondition("othermod")), MOD_ID + ":white_carpet"));
+```
 
 ---
 
@@ -200,7 +213,7 @@ REGISTRATE.entity("my_entity", MyEntity::new, MobCategory.CREATURE)
             .withPool(LootPool.lootPool()
                 .add(LootItem.lootTableItem(Items.DIAMOND)
                     .apply(SetItemCountFunction.setCount(
-                        UniformGenerator.between(1, 3))))));
+                        ContextIntProviders.between(1, 3))))));
     })
     .register();
 ```
@@ -215,10 +228,28 @@ From `RegistrateBlockLootTables` (extends `BlockLootSubProvider`):
 | `dropSelf(Block)`                     | 掉落自身 / Drop itself                     |
 | `dropOther(Block, ItemLike)`          | 掉落其他物品 / Drop other item               |
 | `createSingleItemTable(ItemLike)`     | 单物品掉落表 / Single item drop table        |
-| `createSilkTouchDispatchTable(Block)` | 精准采集掉落表 / Silk touch drop table        |
+| `createSilkTouchDispatchTable(Block, LootPoolEntryContainer.Builder<?>)` | 精准采集掉落表 / Silk touch drop table |
 | `createSlabItemTable(Block)`          | 台阶掉落表（保证掉落 2 个）/ Slab drop table       |
 | `createDoorTable(Block)`              | 门掉落表 / Door drop table                 |
 | `createOreDrop(Block, ItemLike)`      | 矿石掉落 + 精准采集 / Ore drop with silk touch |
+
+### 自定义战利品表 / Custom Loot Tables
+
+`addLootAction` 的回调接收原版 `LootTableSubProvider.Context`。使用 `output.lookup(...)` 查询注册表，使用 `output.accept(...)` 提交战利品表。
+
+The `addLootAction` callback receives a vanilla `LootTableSubProvider.Context`. Use `output.lookup(...)` to access registries and `output.accept(...)` to submit a loot table.
+
+```java
+var chest = ResourceKey.create(Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(MOD_ID, "chests/supply"));
+REGISTRATE.addDataGenerator(ProviderType.LOOT, loot ->
+    loot.addLootAction(LootContextParamSets.CHEST, output ->
+        output.accept(chest, LootTable.lootTable().withPool(
+            LootPool.lootPool().add(LootItem.lootTableItem(Items.APPLE))))));
+```
+
+原版在写出前校验战利品上下文。`RegistrateLootTables.validate` 适合检查跨模组规则，它会在共享注册表就绪后运行。附加校验失败会使 DataGen 失败，此时目录中可能已有文件。只打包成功生成的输出。
+
+Vanilla validates loot contexts before writing files. Use `RegistrateLootTables.validate` for additional checks across mods once the shared registries are available. These checks can fail DataGen after files have been written. Package the output only after a successful run.
 
 ---
 
@@ -232,35 +263,41 @@ REGISTRATE.addDataGenerator(ProviderType.ADVANCEMENT, adv -> {
     Advancement.Builder.advancement()
         .addCriterion("has_egg",
             InventoryChangeTrigger.TriggerInstance.hasItems(Items.EGG))
-        .display(Items.EGG,
+        .rootDisplay(Items.EGG,
             title, description,
             Identifier.withDefaultNamespace(
-                "textures/gui/advancements/backgrounds/stone.png"),
+                "gui/advancements/backgrounds/stone"),
             AdvancementType.TASK, true, true, false)
         .save(adv, root.toString());
 });
 ```
 
+需要加载条件时，使用 `.save(adv, id, condition)` 或 `holder.register(adv, condition)`。两种写法都会在进度 JSON 中生成 `neoforge:conditions`。
+
+For conditional advancements use `.save(adv, id, condition)` or `holder.register(adv, condition)`. Both forms write `neoforge:conditions` to the advancement JSON.
+
 ---
 
-## RegistrateGenericProvider —— 通用提供者 / Generic Provider
+## 数据包注册表 / Datapack Registries
 
-用于自定义数据生成任务（服务端和客户端）。  
-For custom data generation tasks (server and client).
+`DYNAMIC` 将 `GatherDataRegistryEntriesEvent` 的收集器传给回调。对每个注册表调用 `entries.add`，NeoForge 会选择对应的注册表层，并将条目加入共享查询。配方、进度和战利品使用同一套引导流程。引导回调可能分别为全局查询和模组输出执行，请在回调内创建构建器。
 
-### 服务端示例：自定义维度 / Server Example: Custom Dimension
+`DYNAMIC` passes the gatherer from `GatherDataRegistryEntriesEvent` to your callback. Call `entries.add` for each registry. NeoForge selects the layer and makes the entries available to other providers. Recipes, advancements and loot tables share this bootstrap process. Create builders inside the bootstrap callback because NeoForge can run it for both global lookups and mod output.
 
 ```java
-REGISTRATE.addDataGenerator(ProviderType.GENERIC_SERVER,
-    provider -> provider.add(data -> {
-        return new DatapackBuiltinEntriesProvider(
-            data.output(), data.registries(),
-            new RegistrySetBuilder()
-                .add(Registries.DIMENSION_TYPE, context -> { /* ... */ })
-                .add(Registries.LEVEL_STEM, context -> { /* ... */ }),
-            Set.of(MOD_ID));
-    }));
+var messages = REGISTRATE.makeDatapackRegistry("messages", Codec.STRING);
+var hello = ResourceKey.create(messages, Identifier.fromNamespaceAndPath(MOD_ID, "hello"));
+REGISTRATE.addDataGenerator(ProviderType.DYNAMIC, entries ->
+    entries.add(messages, context -> context.register(hello, "Hello")));
 ```
+
+维度类型与维度也可以在同一回调中依次登记。完整代码见 [TestMod.java](../test/src/main/java/com/modularmc/registratetest/mod/TestMod.java)。普通文件生成任务仍通过 `GENERIC_SERVER` 和 `GENERIC_CLIENT` 添加。
+
+Register a dimension type and its dimension in the same callback, as shown in [TestMod.java](../test/src/main/java/com/modularmc/registratetest/mod/TestMod.java). Use `GENERIC_SERVER` and `GENERIC_CLIENT` for other file generators.
+
+通用提供者通过 `ProviderType.Context` 访问 `output()`、`worldLookupProvider()` 和 `reloadableLookupProvider()`。需要查询本轮生成的配方、进度或战利品表时，使用后者。
+
+Generic providers receive a `ProviderType.Context` with `output()`, `worldLookupProvider()` and `reloadableLookupProvider()`. Use the reloadable lookup for recipes, advancements and loot tables generated in this run.
 
 ---
 
