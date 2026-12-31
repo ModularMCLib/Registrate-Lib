@@ -69,7 +69,6 @@ This is the ModularMCLib fork of Registrate, using the `com.modularmc.registrate
 - `com.modularmc.registrate.internal.util` — 分发限制执行与内部日志辅助 / dist-gated execution and internal logging helpers
 - `com.modularmc.registratetest.mod` — 集成测试示例模组 / the integration-style sample mod
 - `com.modularmc.registratetest.gametests` — 可执行的运行时验证场景 / executable validation scenarios for runtime behavior
-- `com.modularmc.registratetest.meta` — 维护工具，使生成的桥接方法与上游 API 保持一致 / maintenance utilities that keep generated bridge methods aligned with upstream APIs
 
 ---
 
