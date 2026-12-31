@@ -181,18 +181,17 @@ REGISTRATE.block("my_block", MyBlock::new)
 ## DataIngredient —— 数据驱动的配方便利工具 / Data-Driven Recipe Ingredient
 
 ```java
-// 从物品条目创建 / From item entries
-DataIngredient.items(MY_ITEM);
-DataIngredient.items(MY_BLOCK, MY_OTHER_ITEM);
+REGISTRATE.addDataGenerator(ProviderType.RECIPE, recipes -> {
+    // 在配方回调中解析物品和标签 / Resolve items and tags in the recipe callback
+    var input = DataIngredient.items(MY_ITEM.get());
+    var planks = DataIngredient.tag(recipes.itemLookup().getOrThrow(ItemTags.PLANKS));
 
-// 从标签创建 / From tags
-DataIngredient.tag(ItemTags.PLANKS);
-
-// 结合 Ingredient / Combine with Ingredient
-DataIngredient.ingredient(Ingredient.of(...), Items.DIAMOND);
-
-// 获取进度条件 / Get criterion for advancement unlock
-DataIngredient.items(MY_ITEM).getCriterion(recipeProvider);
+    recipes.shapeless(RecipeCategory.MISC, MY_OTHER_ITEM.get())
+            .requires(input.toVanilla())
+            .requires(planks.toVanilla())
+            .unlockedBy("has_input", input.getCriterion(recipes))
+            .save(recipes);
+});
 ```
 
 ---

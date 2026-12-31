@@ -10,7 +10,6 @@ import com.modularmc.registrate.internal.event.OneTimeEventReceiver.Companion.ad
 import com.modularmc.registrate.internal.util.RegistrateDistExecutor.unsafeRunWhenOn
 import com.modularmc.registrate.localization.LocalizationDeclaration
 import com.modularmc.registrate.providers.DataGenContext
-import com.modularmc.registrate.providers.RegistrateTagsProvider
 import com.modularmc.registrate.providers.core.ProviderType
 import com.modularmc.registrate.providers.generators.RegistrateBlockModelGenerator
 import com.modularmc.registrate.providers.generators.RegistrateItemModelGenerator
@@ -380,18 +379,12 @@ open class FluidBuilder<T : BaseFlowingFluid, P : Any> : AbstractBuilder<Fluid, 
 	 */
 	@SafeVarargs
 	fun tag(vararg tags: TagKey<Fluid>): FluidBuilder<T, P> {
-		val ret =
-			this.tag(ProviderType.FLUID_TAGS, *tags)
+		val ret = tag(ProviderType.FLUID_TAGS, *tags)
 		if (this.tags.isEmpty()) {
-			ret.owner.setDataGenerator<RegistrateTagsProvider.Intrinsic<Fluid>, Fluid>(
-				ret.sourceName,
-				registryKey,
-				ProviderType.FLUID_TAGS,
-				NonNullConsumer { prov: RegistrateTagsProvider.Intrinsic<Fluid> ->
-					val source = getSource()
-					for (key in this.tags) prov.tag(key).add(source)
-				},
-			)
+			owner.setDataGenerator(sourceName, registryKey, ProviderType.FLUID_TAGS) { provider ->
+				val sourceKey = owner.get<Fluid, Fluid>(sourceName, registryKey).key
+				for (key in this.tags) provider.tag(key).add(sourceKey)
+			}
 		}
 		this.tags.addAll(tags.asList())
 		return ret
@@ -408,8 +401,6 @@ open class FluidBuilder<T : BaseFlowingFluid, P : Any> : AbstractBuilder<Fluid, 
 		tags.forEach { this.tags.remove(it) }
 		return this.removeTag(ProviderType.FLUID_TAGS, *tags)
 	}
-
-	private fun getSource(): BaseFlowingFluid = source.get()
 
 	private fun makeProperties(): BaseFlowingFluid.Properties {
 		val ret = BaseFlowingFluid.Properties(fluidType, source, asSupplier())
