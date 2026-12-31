@@ -365,9 +365,7 @@ open class RegistrateRecipeProvider(private val owner: AbstractRegistrate<*>, pr
 
 	/** 生成一次产出六个半砖的有序配方。[stone] 为真时另生成一次产出两个半砖的切石配方。 */
 	fun <T : ItemLike> slab(source: DataIngredient, category: RecipeCategory, result: Supplier<out T>, group: String?, stone: Boolean) {
-		shaped(category, result.get(), 6)
-			.pattern("XXX")
-			.define('X', source.toVanilla())
+		slabBuilder(category, result.get(), source.toVanilla())
 			.group(group)
 			.unlockedBy("has_" + safeName(source), source.getCriterion(this))
 			.save(this, safeKey(result.get()))
@@ -400,9 +398,7 @@ open class RegistrateRecipeProvider(private val owner: AbstractRegistrate<*>, pr
 
 	/** 为墙同时生成一次产出六个的有序配方和一次产出一个的切石配方。 */
 	fun <T : ItemLike> wall(source: DataIngredient, category: RecipeCategory, result: Supplier<out T>) {
-		shaped(category, result.get(), 6)
-			.pattern("XXX").pattern("XXX")
-			.define('X', source.toVanilla())
+		wallBuilder(category, result.get(), source.toVanilla())
 			.unlockedBy("has_" + safeName(source), source.getCriterion(this))
 			.save(this, safeKey(result.get()))
 		stonecutting(source, category, result)
