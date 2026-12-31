@@ -103,7 +103,7 @@ public static final BlockEntry<MyStairsBlock> MY_STAIRS = REGISTRATE
         .block("my_stairs", MyStairsBlock::new)
         .simpleItem()  // 或 .item() 进行自定义 / or .item() for custom
         .tag(BlockTags.STAIRS)
-        .blockstate(() -> (ctx, prov) -> prov.stairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
+        .blockstate(() -> (ctx, prov) -> prov.generateStairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
         .lang("Special Stairs")
         .register();
 ```
@@ -143,11 +143,13 @@ public class ItemBuilder<T extends Item, P>
 ### 示例 / Example
 
 ```java
+import net.neoforged.neoforge.common.Tags;
+
 public static final ItemEntry<Item> MY_ITEM = REGISTRATE
         .item("my_item", Item::new)
         .properties(p -> p.food(new FoodProperties.Builder()
                 .nutrition(4).saturationModifier(0.5f).build()))
-        .tag(ItemTags.FOOD)
+        .tag(Tags.Items.FOODS)
         .tab(MyMod.CREATIVE_TAB)
         .register();
 ```
