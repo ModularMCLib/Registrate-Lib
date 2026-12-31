@@ -2,8 +2,10 @@ package com.modularmc.registratetest.mod.localization
 
 import com.modularmc.registrate.Registrate
 import com.modularmc.registrate.localization.MinecraftLocale
-import com.modularmc.registrate.localization.annotation.Trans
-import com.modularmc.registrate.localization.annotation.Translation
+import com.modularmc.registrate.localization.annotation.EnUS
+import com.modularmc.registrate.localization.annotation.TransKey
+import com.modularmc.registrate.localization.annotation.TransPrefix
+import com.modularmc.registrate.localization.annotation.ZhCN
 import com.modularmc.registratetest.mod.TestMod
 import com.modularmc.registrate.util.nullness.NonNullBiConsumer
 
@@ -12,13 +14,10 @@ import net.neoforged.fml.common.Mod
 
 /** 使用简体中文作为源语言的第二个示例模组，用于覆盖跨命名空间的语言文件输出。 */
 @Mod(ChineseLocaleTestMod.MOD_ID)
-@Trans(
-	modId = ChineseLocaleTestMod.MOD_ID,
-	namespace = TestMod.MOD_ID,
-	key = "gui.localetest.frequency",
-	source = $$"频率：%1$s Hz",
-	translations = [Translation(MinecraftLocale.EN_US, "Frequency: %s Hz")],
-)
+@TransPrefix(modId = ChineseLocaleTestMod.MOD_ID, namespace = TestMod.MOD_ID)
+@TransKey("gui.localetest.frequency")
+@ZhCN($$"频率：%1$s Hz")
+@EnUS("Frequency: %s Hz")
 class ChineseLocaleTestMod {
 	init {
 		Registrate.create(MOD_ID).sourceLocale(MinecraftLocale.ZH_CN)

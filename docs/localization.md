@@ -52,6 +52,8 @@ var title = registrate.addLocalization(new TranslationKey(MOD_ID, "gui.mymod.vol
 
 `registrate.deriveLocale(new LocaleDerivation(EN_US, EN_GB, converter))` 为模组注册转换规则。转换器处理未受保护的文本片段，可读取语言、Key 和声明。`LocaleDerivation.fallback(EN_GB, EN_AU)` 在缺少目标译文时使用已解析的输入语言。规则允许组成多步路径，循环会在 DataGen 收集时报告。已有译文优先于转换和回退。
 
+DataGen 默认从已解析的 `zh_cn` 译文派生 `zh_tw`（台灣）和 `zh_hk`（香港）。转换先用 ICU 做简转繁，再应用 OpenCC 的地区字形规则。`zh_tw` 还应用台灣用词，例如将「软件」转换为「軟體」。
+
 转换会保留 Minecraft 参数、样式标记、URL、换行和已声明的单位符号。默认的 `en_us → en_ud` 同样遵循这些规则，并用显式索引保持倒置后的参数含义。
 
 ### 导出交换数据
@@ -85,45 +87,109 @@ DataGen 用模组当前选中的源文本核对修订。源文本变化会将译
 
 ## 注解声明
 
-添加 RegistrateLib 模组依赖即可在 Java 和 Kotlin 源码中使用本地化注解。DataGen 从 NeoForge 的扫描结果读取所属模组文件中的声明。升级时移除 RegistrateLib 的 `annotationProcessor` 和 `ksp` 依赖。旧构建目录里有索引文件时，清理一次再构建。
+每种语言单独写一个注解。DataGen 根据 `sourceLocale` 选择源文，其余语言作为显式译文。每组必须提供源语言，语言注解的书写顺序不影响结果。原有 `.lang(...)`、`.localization(...)` 和 `addLocalization(...)` 调用保持不变。
 
-在类上用 `@TransPrefix(modId = "mymod")` 声明一次所属 Mod，字段用 `@Trans` 提供源文本和可选译文。注解上的显式 `modId` 优先。单 Mod 文件可省略 `modId`。DataGen 使用最终所属 Mod 的源 Locale。
+| 用途 | 美式英语 | 简体中文 | 取键方式 |
+| --- | --- | --- | --- |
+| 普通文本 | `@EnUS` | `@ZhCN` | 完整键、字段名或字段值 |
+| 枚举常量 | `@EnumEnUS` | `@EnumZhCN` | 前缀加小写常量名 |
+| 可重复的变体 | `@VariantEnUS` | `@VariantZhCN` | 前缀加变体 `id` |
+
+### 普通文本和公共设置
 
 ```java
 @TransPrefix(modId = "mymod", valuePrefix = "gui.mymod")
 final class Labels {
-    @Trans(source = "Enable")
+    @EnUS("Enable")
+    @ZhCN("启用")
     static final String ENABLE = "enable";
 
-    @Trans(namePrefix = "power", source = "Standby")
+    @TransPrefix(namePrefix = "power")
+    @EnUS("Standby")
+    @ZhCN("待机")
     static final String standby = "gui.mymod.power.standby";
 
-    @Trans(valuePrefix = "tier", source = "Low voltage")
-    static final String LOW_VOLTAGE = "lv";
+    @TransKey("menu.mymod.title")
+    @EnUS("Settings")
+    @ZhCN("设置")
+    static final String TITLE = "settings";
 }
 ```
 
-上面的键依次为 `gui.mymod.enable`、`gui.mymod.power.standby` 和 `gui.mymod.tier.lv`。省略显式 `key` 时，按类前缀、字段前缀、后缀的顺序拼接。`namePrefix` 使用原样的 JVM 字段名作后缀，`valuePrefix` 使用从字段值取得的键。优先由字段前缀决定后缀来源，字段省略前缀时沿用类级规则。每一级同时指定两种前缀时优先使用 `namePrefix`。两级均省略时直接从字段值取键。
+这三个字段依次生成 `gui.mymod.enable`、`gui.mymod.power.standby` 和 `menu.mymod.title`。
 
-按值取键支持 Java `static final String` 常量、Kotlin `const val` 和用 `Component.translatable("键")` 直接初始化的静态常量字段。动态构造的值可显式填写 `key`。类型上的 `@Trans` 需要显式 `key`。
+- 类和字段都可用 `@TransPrefix`。单模组文件可省略 `modId`，多模组文件必须指定。字段设置优先，`namespace` 默认取所属模组 ID。
+- 类前缀、字段前缀和后缀依次拼接。字段有前缀时由字段决定后缀来源，否则沿用类设置。`namePrefix` 使用原始字段名，`valuePrefix` 使用字段值，同时提供时优先取名。两级都没有前缀时直接按值取键。
+- 按值取键支持 Java 编译期字符串常量、Kotlin `const val` 和用常量键直接调用 `Component.translatable` 初始化的静态常量。
+- 类上的普通文本必须用 `@TransKey` 指定完整键。动态构造的字段值也可用此方式。完整键跳过前缀，命名空间取同一位置的 `@TransPrefix.namespace` 或所属模组 ID。类上的完整键只用于类本身。
 
-通过前缀或字段值推导键的字段可使用 `@TransPrefix` 中的 `namespace`。字段上的显式 `namespace` 优先，默认取所属 Mod 的 ID。
+### 枚举常量
 
-使用 `@TransVariants` 的 `value` 数组声明一组变体。每个变体的键由 `keyPrefix` 和变体 ID 拼接。
+```kotlin
+private const val MODE = "gui.mymod.mode"
 
-```java
-@TransVariants(keyPrefix = "gui.mymod.power", value = {
-        @Variant(id = "low", source = "Low power"),
-        @Variant(id = "high", source = "High power")
-})
-final class Labels {
-    @Trans(key = "gui.mymod.container", source = "Test Container",
-            translations = @Translation(locale = MinecraftLocale.ZH_CN, text = "测试容器"))
-    static final String CONTAINER = "gui.mymod.container";
+@TransPrefix(namePrefix = MODE)
+enum class Mode {
+    @EnumEnUS("Low power")
+    @EnumZhCN("低功率")
+    LOW_POWER,
+    ;
+
+    val key = enumKey(MODE, name)
 }
 ```
 
-Kotlin 中可在带有后备字段的属性上直接使用 `@Trans` 或 `@TransVariants`。变体的 Key 由前缀和 ID 拼接，例如 `gui.mymod.power.low`。同一命名空间、Key 和 Locale 下，同级异值声明会报告双方来源，并用类名、字段名和变体 ID 定位注解。`%s` 的隐式索引按出现顺序分配，译文可用 `%1$s` 等显式索引重排。
+DataGen 和运行时的 `enumKey` 都生成 `gui.mymod.mode.low_power`。Java 可调用 `EnumText.enumKey(MODE, name())`。大小写转换使用 `Locale.ROOT`。DataGen 从字节码识别枚举常量，不初始化枚举类。枚举专用注解需要 `namePrefix`，标到普通字段上会报错。
+
+### 同一位置的多个变体
+
+```kotlin
+@TransPrefix(valuePrefix = "gui.mymod.preview")
+class Preview {
+    @TransPrefix(valuePrefix = "material")
+    @VariantEnUS("count", "Count")
+    @VariantZhCN("count", "数量")
+    @VariantEnUS("name", "Name")
+    @VariantZhCN("name", "名称")
+    private var material = 0
+}
+```
+
+变体在同一个类或字段上按 `id` 配对。示例生成 `gui.mymod.preview.material.count` 和 `gui.mymod.preview.material.name`。没有前缀时 `id` 就是完整键。Java 写作 `@VariantEnUS(id = "count", value = "Count")`。Kotlin 属性需要有后备字段。
+
+### 自定义语言注解
+
+将 `@TranslationBinding` 标在注解定义上即可。内置注解与模组自定义注解使用同一套发现规则，无需注册回调、注解处理器或 KSP。
+
+```kotlin
+@TranslationBinding(MinecraftLocale.FR_FR)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FIELD)
+annotation class FrFR(val value: String)
+
+@TranslationBinding(MinecraftLocale.FR_FR, TranslationTarget.ENUM)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.FIELD)
+annotation class EnumFrFR(val value: String)
+
+@TranslationBinding(MinecraftLocale.FR_FR, TranslationTarget.VARIANT)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FIELD)
+@Repeatable
+annotation class VariantFrFR(val id: String, val value: String)
+```
+
+现在可以在 `@EnUS("Enable")` 旁写 `@FrFR("Activer")`。Java 定义使用 `@TranslationBinding(locale = MinecraftLocale.FR_FR)` 和 `String value()`。语言注解须保留在字节码中。文本用必填的字符串参数 `value`，变体还需要非空白的 `id`。DataGen 从 NeoForge 的模组扫描数据中索引注解定义，然后只收集所属模组文件中的文本。
+
+### 从嵌套注解迁移
+
+旧的 `@Trans`、`@Translation`、`@Variant`、`@TransVariants` 已移除。升级前需要迁移注解声明并重新编译。旧字节码里的声明不会被新扫描器收集。若项目仍依赖 RegistrateLib 的 `annotationProcessor` 或 `ksp`，请移除这些依赖，并清理旧的索引文件。
+
+- 将源文和译文拆成各语言的注解，按模组的源语言选择对应注解。完整键移到 `@TransKey`，其余公共设置移到 `@TransPrefix`。
+- 枚举常量改用 `@EnumEnUS`、`@EnumZhCN` 等。原本自行扫描枚举的模组可移除对应的 DataGen 监听器。
+- 将变体展开成同位置、同 `id` 的各语言注解。字段前缀始终接在类前缀之后。若旧的 `keyPrefix` 表示完整路径，应将声明放在无公共前缀的位置或去掉已由类提供的部分。
+
+同一位置同一语言的重复异值、缺少源文和占位符不匹配都会在 DataGen 中报错。`%s` 的隐式索引按出现顺序分配，译文可用 `%1$s` 等显式索引重排。
 
 ## 注册兼容性
 
@@ -136,5 +202,6 @@ Kotlin 中可在带有后备字段的属性上直接使用 `@Trans` 或 `@TransV
 
 - 资源 ID 使用 `Identifier`，通过 `ResourceKey.identifier()` 读取注册位置。物品与方块 Builder 会给构造属性设置注册 Key。
 - 方块着色使用 `.color(() -> () -> List.of(BlockTintSources.constant(0xFFFF0000)))`，物品着色在模型回调中声明。流体纹理通过 `.model(still, flowing)` 或 `FluidModel.Unbaked` 声明。
+- 迁移时移除 1.21.1 的 `BlockBuilder.addLayer` 和 `FluidBuilder.renderType` 调用。26.1 根据方块四边形和流体模型的材质透明度选择区块渲染层。
 - `.spawnEgg(egg -> egg.model(...))` 使用 26.1 的刷怪蛋组件和物品模型。渲染器采用独立的 RenderState，实体创建通过 `EntityEntry.create(level, reason)` 指定 `EntitySpawnReason`。
 - 配方继续通过 `ProviderType.RECIPE` 添加回调。烹饪配方显式接收 `CookingBookCategory`，标签原料使用 `DataIngredient.tag(HolderSet.Named<Item>)`。

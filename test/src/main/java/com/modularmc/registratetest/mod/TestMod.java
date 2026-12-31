@@ -6,7 +6,8 @@ import com.modularmc.registrate.localization.DeclarationDefaults;
 import com.modularmc.registrate.localization.MinecraftLocale;
 import com.modularmc.registrate.localization.TextType;
 import com.modularmc.registrate.localization.TranslationKey;
-import com.modularmc.registrate.localization.annotation.Trans;
+import com.modularmc.registrate.localization.annotation.EnUS;
+import com.modularmc.registrate.localization.annotation.TransKey;
 import com.modularmc.registrate.localization.annotation.TransPrefix;
 import com.modularmc.registrate.localization.terminology.Domain;
 import com.modularmc.registrate.localization.terminology.Terminology.GlossaryTerm;
@@ -136,13 +137,16 @@ public class TestMod {
 
     public static final String MOD_ID = "testmod";
 
-    @Trans(key = TestMod.CUSTOM_LANG, source = "Test")
+    @TransKey(TestMod.CUSTOM_LANG)
+    @EnUS("Test")
     public static final String CUSTOM_LANG = "testmod.custom.lang";
 
-    @Trans(key = TestMod.JAVA_DEFAULT_LABEL, source = "Electric potential")
+    @TransKey(TestMod.JAVA_DEFAULT_LABEL)
+    @EnUS("Electric potential")
     public static final String JAVA_DEFAULT_LABEL = "gui.testmod.java_default_label";
 
-    @Trans(valuePrefix = "tier", source = "Storage tier: %s")
+    @TransPrefix(valuePrefix = "tier")
+    @EnUS("Storage tier: %s")
     private static final String STORAGE_TIER = "storage";
 
     private static final GlossaryTerm POTENTIAL = new GlossaryTerm("electric_potential", "electric potential", List.of(Domain.PHYSICS), Map.of(MinecraftLocale.ZH_CN, "电势"));

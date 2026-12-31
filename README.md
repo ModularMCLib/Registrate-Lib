@@ -17,12 +17,12 @@
 
 | 分支 / Branch | Minecraft | NeoForge | Java | CI | 最新 Maven / Latest Maven | 下载 / Download |
 | --- | --- | --- | --- | --- | --- | --- |
-| [`26.1`](https://github.com/ModularMCLib/Registrate-Lib/tree/26.1) | `26.1.2` | `26.1.2.126` | `25` | [![CI (26.1)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=26.1&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A26.1) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.fury.io%2Fmodularmclib%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-26.1.2%2Fmaven-metadata.xml&style=flat-square)](https://maven.fury.io/modularmclib/com/modularmc/registrate/registratelib-26.1.2/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-26.1) |
-| [`1.21`](https://github.com/ModularMCLib/Registrate-Lib/tree/1.21) | `1.21.1` | `21.1.265` | `21` | [![CI (1.21)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=1.21&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A1.21) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.fury.io%2Fmodularmclib%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-1.21.1%2Fmaven-metadata.xml&style=flat-square)](https://maven.fury.io/modularmclib/com/modularmc/registrate/registratelib-1.21.1/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-1.21) |
+| [`26.1`](https://github.com/ModularMCLib/Registrate-Lib/tree/26.1) | `26.1.2` | `26.1.2.126` | `25` | [![CI (26.1)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=26.1&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A26.1) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fnexus.jsdu.cn%2Fsnapshots%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-26.1.2%2Fmaven-metadata.xml&style=flat-square)](https://nexus.jsdu.cn/snapshots/com/modularmc/registrate/registratelib-26.1.2/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-26.1) |
+| [`1.21`](https://github.com/ModularMCLib/Registrate-Lib/tree/1.21) | `1.21.1` | `21.1.265` | `21` | [![CI (1.21)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=1.21&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A1.21) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fnexus.jsdu.cn%2Fsnapshots%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-1.21.1%2Fmaven-metadata.xml&style=flat-square)](https://nexus.jsdu.cn/snapshots/com/modularmc/registrate/registratelib-1.21.1/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-1.21) |
 
-Maven 徽章显示 [ModularMCLib Maven](https://maven.fury.io/modularmclib/) 为对应 Minecraft 版本公开的最新版本。带 `-SNAPSHOT` 的版本是开发快照。
+Maven 徽章链接到各分支的发布元数据。26.1 和 1.21 分支的正式版和开发快照都发布到同一个 [JSDU 仓库](https://nexus.jsdu.cn/snapshots/)。开发快照的版本号以 `-SNAPSHOT` 结尾。
 
-The Maven badges show the latest published versions for each Minecraft version in [ModularMCLib Maven](https://maven.fury.io/modularmclib/). Versions ending in `-SNAPSHOT` are development builds.
+The Maven badges link to each branch’s publication metadata. The 26.1 and 1.21 branches publish both releases and development snapshots to the same [JSDU repository](https://nexus.jsdu.cn/snapshots/). Snapshot versions end in `-SNAPSHOT`.
 
 本仓库是 ModularMCLib 维护的 Registrate 分支，包命名空间为 `com.modularmc.registrate`。
 
@@ -67,9 +67,9 @@ This is the ModularMCLib fork of Registrate, using the `com.modularmc.registrate
 - `com.modularmc.registrate.internal.event` — 用于构建器和注册生命周期钩子的一次性事件连接 / one-shot event wiring used by builders and registration lifecycle hooks
 - `com.modularmc.registrate.internal.lifecycle` — 实例级生命周期桥接 / per-instance lifecycle bridges
 - `com.modularmc.registrate.internal.util` — 分发限制执行与内部日志辅助 / dist-gated execution and internal logging helpers
-- `com.modularmc.registrate.test.mod` — 集成测试示例模组 / the integration-style sample mod
-- `com.modularmc.registrate.test.gametests` — 可执行的运行时验证场景 / executable validation scenarios for runtime behavior
-- `com.modularmc.registrate.test.meta` — 维护工具，使生成的桥接方法与上游 API 保持一致 / maintenance utilities that keep generated bridge methods aligned with upstream APIs
+- `com.modularmc.registratetest.mod` — 集成测试示例模组 / the integration-style sample mod
+- `com.modularmc.registratetest.gametests` — 可执行的运行时验证场景 / executable validation scenarios for runtime behavior
+- `com.modularmc.registratetest.meta` — 维护工具，使生成的桥接方法与上游 API 保持一致 / maintenance utilities that keep generated bridge methods aligned with upstream APIs
 
 ---
 
@@ -132,7 +132,7 @@ public static final BlockEntry<MyStairsBlock> MY_STAIRS = REGISTRATE.block("my_s
 这个自定义版本会创建 BlockItem（含默认模型和语言条目）、将方块添加到标签、配置楼梯属性方块状态，并添加自定义本地化。  
 This customized version will create a BlockItem (with its own default model and lang entry), add the block to a tag, configure the blockstate for stair properties, and add a custom localization.
 
-源语言、译文和注解处理器的接入方式见 [本地化与迁移](docs/localization.md)。
+源语言、译文和自定义语言注解的用法见 [本地化与迁移](docs/localization.md)。
 
 <!-- 有关不同 API 和方法的概述，请查阅 [Javadocs](https://ci.tterrag.com/job/Registrate/job/1.21/javadoc/)。 -->
 有关不同 API 和方法的概述，请查阅 Javadocs（待定）。更高级的用法请阅读 [维基](https://github.com/ModularMCLib/RegistrateLib/wiki)（编写中）。  
@@ -143,21 +143,36 @@ To get an overview of the different APIs and methods, check out the Javadocs (TB
 
 ## 项目设置 / Project Setup
 
-将库添加到 Gradle 依赖：  
-Add the library to your Gradle dependencies:
+在 Minecraft 26.1.2 项目中添加 JSDU 仓库和 RegistrateLib 依赖。
+
+Add the JSDU repository and RegistrateLib dependency to your Minecraft 26.1.2 project.
 
 ```groovy
+repositories {
+    maven {
+        name = "JSDU"
+        url = "https://nexus.jsdu.cn/snapshots/"
+    }
+}
+
 dependencies {
     implementation "com.modularmc.registrate:registratelib-${minecraft_version}:${registratelib_version}"
 }
 ```
 
-将 `minecraft_version` 和 `registratelib_version` 设为上表同一行的 Minecraft 和 Maven 版本。
+将 `minecraft_version` 设为 `26.1.2`，`registratelib_version` 设为所需的正式版或快照版本。RegistrateLib 已传递引入 MMCLUtils。直接使用 MMCLUtils 的项目也可以显式声明依赖。
 
-Set `minecraft_version` and `registratelib_version` to the Minecraft and Maven versions from the same row above.
+Set `minecraft_version` to `26.1.2` and `registratelib_version` to the release or snapshot you want. RegistrateLib includes MMCLUtils as a transitive dependency. Projects that use MMCLUtils directly can also declare it explicitly.
 
-然后在 `neoforge.mods.toml` 中将 `registratelib` 声明为必需依赖：  
-Then declare `registratelib` as a required dependency in your `neoforge.mods.toml`:
+```groovy
+dependencies {
+    implementation "com.modularmc.mmclutils:mmclutils-${minecraft_version}:${mmclutils_version}"
+}
+```
+
+在 `neoforge.mods.toml` 中声明最低兼容版本。下例要求正式版 `2.0.0` 或更高版本。若也支持 `2.0.0-SNAPSHOT`，请将范围改为 `[2.0.0-SNAPSHOT,)`。
+
+Set the minimum compatible version in `neoforge.mods.toml`. The example requires release `2.0.0` or later. Use `[2.0.0-SNAPSHOT,)` to also accept `2.0.0-SNAPSHOT`.
 
 ```toml
 [[dependencies.yourmodid]]
