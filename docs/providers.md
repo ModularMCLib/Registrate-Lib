@@ -112,9 +112,9 @@ REGISTRATE.item("my_item", Item::new)
 
 ### 手动使用 / Manual Usage
 
-`TagAppender<T>` 接收 `ResourceKey<T>`。26.3 中使用 `entry.key()` 取得非空注册键。内置和动态注册表都通过 `ProviderType.registerTag(providerName, typeName, registryKey)` 登记标签提供者。
+`TagAppender<T>` 接收 `ResourceKey<T>`。使用 `entry.key()` 取得非空注册键。内置和动态注册表都通过 `ProviderType.registerTag(providerName, typeName, registryKey)` 登记标签提供者。流体标签只需添加一次流体键，源状态和流动状态都能匹配。
 
-`TagAppender<T>` takes a `ResourceKey<T>`. In 26.3, use `entry.key()` for a non-null registry key. Register tag providers for both built-in and dynamic registries with `ProviderType.registerTag(providerName, typeName, registryKey)`.
+`TagAppender<T>` takes a `ResourceKey<T>`. Use `entry.key()` for a non-null registry key. Register tag providers for both built-in and dynamic registries with `ProviderType.registerTag(providerName, typeName, registryKey)`. A single fluid key matches both source and flowing states.
 
 ```java
 ItemEntry<Item> myItem = REGISTRATE.item("my_item", Item::new).register();
@@ -183,9 +183,9 @@ REGISTRATE.block("my_block", MyBlock::new)
 | `carpetBuilder(category, result, base)`                               | 用 `Ingredient` 构建地毯配方 / Build a carpet recipe from an `Ingredient` |
 | `cushionRecipe(woolSlab, result)`                                      | 用羊毛台阶生成坐垫配方 / Save a cushion recipe using a wool slab |
 
-26.3 在同一轮注册配方和对应的解锁进度。`.save(prov)` 用法不变。若配方仅在指定模组加载时生效，可将条件传入 `prov.withConditions(...)`，解锁进度会继承该条件。
+配方和对应的解锁进度在同一轮注册。若配方仅在指定模组加载时生效，可将条件传入 `prov.withConditions(...)`，解锁进度会继承该条件。生成纹饰锻造配方时，`trimSmithing` 的第一个参数是模板物品的 `ResourceKey<Item>`。
 
-In 26.3, recipes and their unlock advancements are registered together. Keep using `.save(prov)` for unconditional recipes. For a mod-dependent recipe, pass the condition to `prov.withConditions(...)` so it also applies to the unlock advancement.
+Recipes and their unlock advancements register together. Keep using `.save(prov)` for unconditional recipes. For a mod-dependent recipe, pass the condition to `prov.withConditions(...)` so it also applies to the unlock advancement. For armor trims, pass the template's `ResourceKey<Item>` as the first argument to `trimSmithing`.
 
 ```java
 REGISTRATE.addDataGenerator(ProviderType.RECIPE, prov ->
@@ -247,9 +247,9 @@ REGISTRATE.addDataGenerator(ProviderType.LOOT, loot ->
             LootPool.lootPool().add(LootItem.lootTableItem(Items.APPLE))))));
 ```
 
-原版在写出前校验战利品上下文。`RegistrateLootTables.validate` 适合检查跨模组规则，它会在共享注册表就绪后运行。附加校验失败会使 DataGen 失败，此时目录中可能已有文件。只打包成功生成的输出。
+原版在写出前校验战利品上下文。`RegistrateLootTables.validate` 在共享注册表就绪后检查跨模组规则。通过 `reporter().reportWarning(...)` 记录警告，使用 `reporter().reportError(...)` 使 DataGen 失败。附加校验报告错误时，目录中可能已有文件。只打包成功生成的输出。
 
-Vanilla validates loot contexts before writing files. Use `RegistrateLootTables.validate` for additional checks across mods once the shared registries are available. These checks can fail DataGen after files have been written. Package the output only after a successful run.
+Vanilla validates loot contexts before writing files. Use `RegistrateLootTables.validate` for additional checks across mods once the shared registries are available. Call `reporter().reportWarning(...)` to log a warning or `reporter().reportError(...)` to fail DataGen. Files may already exist at this stage. Package the output only after a successful run.
 
 ---
 
@@ -295,9 +295,9 @@ REGISTRATE.addDataGenerator(ProviderType.DYNAMIC, entries ->
 
 Register a dimension type and its dimension in the same callback, as shown in [TestMod.java](../test/src/main/java/com/modularmc/registratetest/mod/TestMod.java). Use `GENERIC_SERVER` and `GENERIC_CLIENT` for other file generators.
 
-通用提供者通过 `ProviderType.Context` 访问 `output()`、`worldLookupProvider()` 和 `reloadableLookupProvider()`。需要查询本轮生成的配方、进度或战利品表时，使用后者。
+通用提供者通过 `ProviderType.Context.output()` 取得带模组 ID 的 `PackOutput`。使用 `context.registries()` 返回的 `CompletableFuture<HolderLookup.Provider>` 查询维度、世界、配方、进度和战利品表。已声明的前置提供者会把填充后的查询传给依赖它的提供者。
 
-Generic providers receive a `ProviderType.Context` with `output()`, `worldLookupProvider()` and `reloadableLookupProvider()`. Use the reloadable lookup for recipes, advancements and loot tables generated in this run.
+Generic providers receive a `ProviderType.Context`. Its `output()` gives the current mod's `PackOutput`. Use the `CompletableFuture<HolderLookup.Provider>` from `context.registries()` for dimensions, world data, recipes, advancements and loot tables. A declared prerequisite supplies its populated lookup to the dependent provider.
 
 ---
 

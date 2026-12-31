@@ -1,4 +1,4 @@
-# 26.3 本地化与迁移
+# 26.4 本地化与迁移
 
 ## 配置源语言
 
@@ -194,9 +194,18 @@ annotation class VariantFrFR(val id: String, val value: String)
 ## 注册兼容性
 
 - `RegistryEntry.metadata()` 提供条目的本地化声明和 DataGen 回调视图。读取本地化声明所引用的原生 Key 时，目标 Holder 需要已绑定。
-- 已有样例沿用原注册 ID 和原生翻译 Key。BlockItem 复用方块名称时，复用同一个 Key。
+- BlockItem 复用方块名称时，使用同一个翻译 Key。流体的 ID 和翻译键变更见下方迁移说明。
 - 混合源码项目可在 Java 的 `@Mod` 入口创建 `Registrate` 并把它传给 Kotlin 注册类。测试模组用同一实例注册 `testmod:magic_item_model`，GameTest 从 Java 入口的实例查找该方块，并核对 BlockItem 的 `block.testmod.magic_item_model`。
 - 同一个 Registrate 实例内，同一注册表的重复 ID 会在提交时失败。不同注册表可以使用相同的名称。
+
+## 从 26.3 迁移到 26.4
+
+使用 Java 25 和 Minecraft 26.4.1 重新编译下游模组。首次发布后，将依赖改为 `registratelib-26.4.1`，直接引用 MMCLUtils 时使用 `mmclutils-26.4.1`。语言注解、枚举翻译键和链式本地化调用保持不变。
+
+- 流体只注册一次。原来引用 `modid:flowing_oil` 的标签和数据包改用 `modid:oil`，删除重复项。源状态使用 `entry.getSource()`，流动状态使用 `entry.get().getFlowing(level)`。将旧的 `fluid_type.modid.oil` 语言键迁移到 `fluid.modid.oil`，保留已有的 `block.*` 和 `item.*` 键。重新生成资源，升级旧存档前先用副本验证，库不自动重映射旧流体 ID。
+- `fluid(name, still, flow)` 默认创建 `BaseFlowingFluid`。移除 `FluidType::new` 和独立的源流体工厂。将属性配置合并到 `.properties(...)`，亮度使用 `lightEmission(...)`。自定义工厂接收 `Fluid.Properties` 和可空的液体方块供应器。客户端扩展改用 `IClientFluidExtensions`。参见 [FluidBuilder](builders.md#fluidbuilder) 和 [FluidEntry](entries.md#fluidentry--流体条目--fluid-entry)。
+- 原有的 `.renderer(() -> MyRenderer::new)` 写法不变。实体渲染器、方块实体渲染器和菜单界面分别进入同名的客户端注册表，移除自行重复登记的旧回调。显式引用界面工厂类型时改用 `MenuScreens.ScreenConstructor`。菜单附加数据仍通过 `MenuEntry.open` 写入，未传数据时工厂收到的缓冲区为 `null`。
+- 通用提供器改用 `context.registries()` 查询全部数据包注册表。`ProviderType.create` 只接收一组查询。直接构造 `RegistrateDataProvider` 时传入所属实例、当前事件和 `event.addProvider` 提供的 `PackOutput`。通常由 Registrate 自动完成绑定。纹饰锻造配方使用模板物品键，战利品校验区分警告与错误。参见[数据提供者](providers.md)。
 
 ## 从 26.2 迁移到 26.3
 

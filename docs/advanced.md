@@ -150,9 +150,9 @@ REGISTRATE.modifyCreativeModeTab(CreativeModeTabs.INGREDIENTS, modifier -> {
 
 ## 物品组件与数据映射 / Item Components and Data Maps
 
-26.3 通过物品组件控制燃烧和堆肥。农民村民能否使用该物品堆肥由 NeoForge 的 `VILLAGER_COMPOSTABLES` 数据映射单独控制。
+物品组件控制燃烧和堆肥。农民村民能否使用该物品堆肥由 NeoForge 的 `VILLAGER_COMPOSTABLES` 数据映射单独控制。
 
-In 26.3, item components control fuel and composting. The NeoForge `VILLAGER_COMPOSTABLES` data map separately allows farmer villagers to compost the item.
+Item components control fuel and composting. The NeoForge `VILLAGER_COMPOSTABLES` data map separately allows farmer villagers to compost the item.
 
 ```java
 import net.neoforged.neoforge.registries.datamaps.builtin.NeoForgeDataMaps;
@@ -268,9 +268,12 @@ REGISTRATE.item("my_item", Item::new)
 ### 流体客户端扩展 / Fluid Client Extensions
 
 ```java
-REGISTRATE.fluid("my_fluid", still, flow, FluidType::new)
-    .clientExtension(() -> () -> new IClientFluidTypeExtensions() {
-        // 自定义流体客户端行为 / Custom fluid client behavior
+REGISTRATE.fluid("my_fluid", still, flow)
+    .clientExtension(() -> () -> new IClientFluidExtensions() {
+        @Override
+        public Identifier getRenderOverlayTexture(Minecraft minecraft) {
+            return Identifier.withDefaultNamespace("textures/misc/underwater.png");
+        }
     })
     .register();
 ```
