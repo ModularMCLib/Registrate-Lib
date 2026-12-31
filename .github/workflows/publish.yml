@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       version:
-        description: 'Version identifier; 26.1 or 1.21'
+        description: 'Minecraft branch for the release and changelog PR'
         required: true
         type: string
       release-body:
