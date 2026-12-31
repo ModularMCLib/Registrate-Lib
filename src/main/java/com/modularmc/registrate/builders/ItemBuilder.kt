@@ -8,6 +8,7 @@ import com.modularmc.registrate.internal.util.RegistrateDistExecutor.unsafeRunWh
 import com.modularmc.registrate.localization.LocalizationDeclaration
 import com.modularmc.registrate.providers.DataGenContext
 import com.modularmc.registrate.providers.RegistrateLangProvider
+import com.modularmc.registrate.providers.core.ItemDatapackEntries
 import com.modularmc.registrate.providers.core.ProviderType
 import com.modularmc.registrate.providers.generators.RegistrateItemModelGenerator
 import com.modularmc.registrate.providers.generators.RegistrateRecipeProvider
@@ -16,21 +17,32 @@ import com.modularmc.registrate.util.entry.ItemEntry
 import com.modularmc.registrate.util.entry.RegistryEntry
 import com.modularmc.registrate.util.nullness.*
 
+import net.minecraft.advancements.predicates.StatePropertiesPredicate
 import net.minecraft.client.color.item.ItemTintSource
 import net.minecraft.client.data.models.model.ModelTemplates
 import net.minecraft.client.data.models.model.TextureMapping
+import net.minecraft.core.Holder
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
+import net.minecraft.data.worldgen.BootstrapContext
 import net.minecraft.resources.ResourceKey
 import net.minecraft.tags.TagKey
 import net.minecraft.world.item.CreativeModeTab
 import net.minecraft.world.item.Item
+import net.minecraft.world.item.component.Compostable
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.ComposterBlock
+import net.minecraft.world.level.storage.loot.predicates.LootPredicates
+import net.minecraft.world.level.storage.loot.predicates.MatchBlock
+import net.minecraft.world.level.storage.loot.providers.number.ints.ConditionalValue
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders
+import net.minecraft.world.level.storage.loot.providers.number.ints.Quotient
+import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent
 import net.neoforged.neoforge.registries.DeferredHolder
-import net.neoforged.neoforge.registries.datamaps.builtin.Compostable
-import net.neoforged.neoforge.registries.datamaps.builtin.FurnaceFuel
-import net.neoforged.neoforge.registries.datamaps.builtin.NeoForgeDataMaps
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap
 
@@ -171,19 +183,65 @@ open class ItemBuilder<T : Item, P : Any> protected constructor(
 	 */
 	open fun recipe(cons: NonNullBiConsumer<DataGenContext<Item, T>, RegistrateRecipeProvider>) = setData(ProviderType.RECIPE, cons)
 
-	/**
-	 * 将物品登记为熔炉燃料。
-	 *
-	 * @param tick 该物品在熔炉中燃烧的游戏刻数
-	 */
-	open fun burnTime(tick: Int): ItemBuilder<T, P> = dataMap(NeoForgeDataMaps.FURNACE_FUELS, FurnaceFuel(tick))
+	/** 直接引用已有的燃料时长提供器，替换此前配置的燃烧时间。键须在加载数据包时可解析。 */
+	open fun cookingFuel(burnTime: ResourceKey<ContextIntProvider>) = removeData(ItemDatapackEntries.COOKING_FUEL)
+		.properties { it.cookingFuel(burnTime) }
 
 	/**
-	 * 登记物品的堆肥成功概率。
+	 * 将物品登记为熔炉燃料。数据生成时写出燃烧时间，烟熏炉和高炉沿用原版的快速燃烧系数。
 	 *
-	 * @param chance 投入一个该物品时堆肥桶增加一层的概率
+	 * @param tick 该物品在熔炉中燃烧的游戏刻数，必须为正数
 	 */
-	open fun compostable(chance: Float): ItemBuilder<T, P> = dataMap(NeoForgeDataMaps.COMPOSTABLES, Compostable(chance))
+	open fun burnTime(tick: Int): ItemBuilder<T, P> {
+		require(tick > 0) { "Burn time must be positive" }
+		val key = contextInt(ItemDatapackEntries.COOKING_FUEL) { context ->
+			val fastFurnace = context.lookup(Registries.PREDICATE).getOrThrow(LootPredicates.FAST_FURNACE)
+			val values = context.lookup(Registries.CONTEXT_INT_PROVIDER)
+			val fast = values.getOrThrow(ContextIntProviders.COOKING_FAST_BURN_TIME_REDUCTION_FACTOR)
+			val normal = values.getOrThrow(ContextIntProviders.COOKING_NORMAL_BURN_TIME_REDUCTION_FACTOR)
+			val divisor = ConditionalValue(fastFurnace, fast, normal)
+			Quotient(ContextIntProviders.exactly(tick), Holder.direct(divisor))
+		}
+		return properties { it.cookingFuel(key) }
+	}
+
+	/** 直接引用已有的堆肥层数提供器，替换此前配置的概率。键须在加载数据包时可解析。 */
+	open fun compostable(layers: ResourceKey<ContextIntProvider>) = removeData(ItemDatapackEntries.COMPOSTABLE)
+		.properties { it.compostable(layers) }
+
+	/**
+	 * 登记物品的堆肥成功概率。非原版预设的正概率需要运行数据生成。
+	 *
+	 * @param chance 投入一个该物品时堆肥桶增加一层的概率，范围为 0 到 1。正概率时首层必定成功。
+	 */
+	open fun compostable(chance: Float): ItemBuilder<T, P> {
+		require(chance in 0f..1f) { "Composting chance must be between 0 and 1" }
+		removeData(ItemDatapackEntries.COMPOSTABLE)
+		val layers = when (chance) {
+			0f -> return properties { it.component(DataComponents.COMPOSTABLE, Compostable(ResolvableInt.Constant(0))) }
+			0.3f -> ContextIntProviders.COMPOSTABLE_LOW
+			0.5f -> ContextIntProviders.COMPOSTABLE_LOW_MEDIUM
+			0.65f -> ContextIntProviders.COMPOSTABLE_MEDIUM
+			0.85f -> ContextIntProviders.COMPOSTABLE_MEDIUM_HIGH
+			1f -> ContextIntProviders.COMPOSTABLE_ALWAYS_ADD_ONE
+			else -> compostableLayers(chance)
+		}
+		return properties { it.compostable(layers) }
+	}
+
+	private fun compostableLayers(chance: Float) = contextInt(ItemDatapackEntries.COMPOSTABLE) { context ->
+		val empty = StatePropertiesPredicate.Builder.properties().hasProperty(ComposterBlock.LEVEL, 0)
+		val firstLayer = MatchBlock.blockMatches(context.lookup(Registries.BLOCK), Blocks.COMPOSTER, empty).build()
+		ConditionalValue(Holder.direct(firstLayer), ContextIntProviders.exactly(1), ContextIntProviders.binomial(1, chance))
+	}
+
+	private fun contextInt(type: ItemDatapackEntries, value: (BootstrapContext<ContextIntProvider>) -> ContextIntProvider): ResourceKey<ContextIntProvider> {
+		val key = ResourceKey.create(Registries.CONTEXT_INT_PROVIDER, resourceKey.identifier().withPrefix(type.prefix))
+		setData(type) { _, registries ->
+			registries.add(Registries.CONTEXT_INT_PROVIDER) { context -> context.register(key, value(context)) }
+		}
+		return key
+	}
 
 	private var clientExtension: NonNullSupplier<Supplier<IClientItemExtensions>>? = null
 

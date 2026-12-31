@@ -42,7 +42,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
-import net.minecraft.core.RegistrySetBuilder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.worldgen.biome.OverworldBiomes;
@@ -98,8 +97,8 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.EnchantedCountIncreaseFunction;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
-import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
+import net.minecraft.world.level.storage.loot.providers.number.floats.ContextFloatProviders;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -107,7 +106,6 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
@@ -119,16 +117,15 @@ import net.neoforged.testframework.conf.FrameworkConfiguration;
 import net.neoforged.testframework.impl.MutableTestFramework;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** 注册示例方块、物品、流体等内容，并为数据生成和游戏测试提供集成用例。 */
@@ -262,7 +259,7 @@ public class TestMod {
             .properties(p -> p.food(new FoodProperties.Builder().nutrition(1).saturationModifier(0.2f).build()))
             .tag(ItemTags.BEDS)
             .model(() -> (ctx, prov) -> prov.createWithExistingModel(ctx.getEntry(), prov.mcLoc("block/stone")))
-            .tab(testcreativetab.getKey(), (ctx, modifier) -> modifier.accept(ctx))
+            .tab(testcreativetab.key(), (ctx, modifier) -> modifier.accept(ctx))
             .register();
 
     @VisibleForTesting
@@ -317,10 +314,11 @@ public class TestMod {
             .spawnEgg(egg -> egg.model(() -> (ctx, prov) -> prov.generateFlatItem(ctx.getEntry(), prov.modItemTexture(ctx.getName()))))
             .loot((prov, type) -> prov.add(type, LootTable.lootTable()
                     .withPool(LootPool.lootPool()
-                            .setRolls(ConstantValue.exactly(1))
+                            .setRolls(ContextIntProviders.exactly(1))
                             .add(LootItem.lootTableItem(Items.DIAMOND)
-                                    .apply(SetItemCountFunction.setCount(UniformGenerator.between(1, 3)))
-                                    .apply(EnchantedCountIncreaseFunction.lootingMultiplier(prov.getRegistries(), UniformGenerator.between(0, 2)))))))
+                                    .apply(SetItemCountFunction.setCount(ContextIntProviders.between(1, 3)))
+                                    .apply(EnchantedCountIncreaseFunction.lootingMultiplier(
+                                            prov.lookup(Registries.ENCHANTMENT), ContextFloatProviders.between(0.0F, 2.0F)))))))
             .tag(EntityTypeTags.RAIDERS)
             .register();
     @VisibleForTesting
@@ -388,72 +386,68 @@ public class TestMod {
         var advancementDescription = registrate.addLang("advancements", rootAdvancement, "description", "Get an egg.");
         registrate.addDataGenerator(ProviderType.ADVANCEMENT, adv -> Advancement.Builder.advancement()
                 .addCriterion("has_egg", InventoryChangeTrigger.TriggerInstance.hasItems(Items.EGG))
-                .display(Items.EGG,
+                .rootDisplay(Items.EGG,
                         advancementTitle, advancementDescription,
-                        Identifier.withDefaultNamespace("textures/gui/advancements/backgrounds/stone.png"), AdvancementType.TASK, true, true, false)
+                        Identifier.withDefaultNamespace("gui/advancements/backgrounds/stone"), AdvancementType.TASK, true, true, false)
                 .save(adv, rootAdvancement.toString()));
-        registrate.addDataGenerator(ProviderType.GENERIC_SERVER, provider -> provider.add(data -> {
-            // 使用通用服务端数据提供器生成自定义维度。
+        registrate.addDataGenerator(ProviderType.DYNAMIC, entries -> {
+            // 使用同一轮数据包引导注册维度类型和维度。
             // 使用下方命令传送到这个维度。
             // /execute as @s in testmod:test_dimension run tp @s 0 64 0
             // 打开调试界面，查看当前所在的维度。
             // 维度名称显示在 `Chunks[C]` 和 `Chunk[S]` 的下方。
             var testDimensionTypeKey = ResourceKey.create(Registries.DIMENSION_TYPE, Identifier.fromNamespaceAndPath("testmod", "test_dimension_type"));
 
-            return new DatapackBuiltinEntriesProvider(
-                    data.output(),
-                    data.registries(),
-                    new RegistrySetBuilder()
-                            // 自定义维度类型沿用近似主世界的环境设置。
-                            .add(Registries.DIMENSION_TYPE, context -> context.register(
-                                    testDimensionTypeKey,
-                                    new DimensionType(
-                                            /* 是否固定时间 */ false,
-                                            /* 是否有天空 */ true,
-                                            /* 是否有顶层 */ false,
-                                            /* 是否有末影龙战斗 */ false,
-                                            /* 坐标缩放比例 */ 1D,
-                                            /* 最低纵坐标 */ -64,
-                                            /* 世界高度 */ 384,
-                                            /* 可用逻辑高度 */ 384,
-                                            /* 永燃方块标签 */ context.lookup(Registries.BLOCK).getOrThrow(BlockTags.INFINIBURN_OVERWORLD),
-                                            /* 环境光亮度 */ 0F,
-                                            new DimensionType.MonsterSettings(
-                                                    /* 怪物生成的光照判定 */ UniformInt.of(0, 7),
-                                                    /* 怪物生成的方块光照上限 */ 0),
-                                            DimensionType.Skybox.OVERWORLD,
-                                            CardinalLighting.Type.DEFAULT,
-                                            EnvironmentAttributeMap.builder()
-                                                    .set(EnvironmentAttributes.FOG_COLOR, 0xffc0d8ff)
-                                                    .set(EnvironmentAttributes.SKY_COLOR, OverworldBiomes.calculateSkyColor(0.8F))
-                                                    .set(EnvironmentAttributes.AMBIENT_LIGHT_COLOR, 0xff0a0a0a)
-                                                    .set(EnvironmentAttributes.CLOUD_COLOR, ARGB.white(0.8F))
-                                                    .set(EnvironmentAttributes.CLOUD_HEIGHT, 192.33f)
-                                                    .set(EnvironmentAttributes.BACKGROUND_MUSIC, BackgroundMusic.OVERWORLD)
-                                                    .set(EnvironmentAttributes.BED_RULE, BedRule.CAN_SLEEP_WHEN_DARK)
-                                                    .set(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, false)
-                                                    .set(EnvironmentAttributes.NETHER_PORTAL_SPAWNS_PIGLINS, true)
-                                                    .set(EnvironmentAttributes.AMBIENT_SOUNDS, AmbientSounds.LEGACY_CAVE_SETTINGS)
-                                                    .build(),
-                                            context.lookup(Registries.TIMELINE).getOrThrow(TimelineTags.IN_OVERWORLD),
-                                            Optional.of(context.lookup(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD)))))
-                            // 为上面定义的维度类型注册自定义维度。
-                            // 整个维度只使用平原生物群系。
-                            .add(Registries.LEVEL_STEM, context -> {
-                                var plains = context.lookup(Registries.BIOME).getOrThrow(Biomes.PLAINS);
-                                var testDimensionType = context.lookup(Registries.DIMENSION_TYPE).getOrThrow(testDimensionTypeKey);
-                                var overworldNoiseSettings = context.lookup(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD);
+            entries
+                    // 自定义维度类型沿用近似主世界的环境设置。
+                    .add(Registries.DIMENSION_TYPE, context -> context.register(
+                            testDimensionTypeKey,
+                            new DimensionType(
+                                    /* 是否固定时间 */ false,
+                                    /* 是否有天空 */ true,
+                                    /* 是否有顶层 */ false,
+                                    /* 是否有末影龙战斗 */ false,
+                                    /* 坐标缩放比例 */ 1D,
+                                    /* 最低纵坐标 */ -64,
+                                    /* 世界高度 */ 384,
+                                    /* 可用逻辑高度 */ 384,
+                                    /* 永燃方块标签 */ context.lookup(Registries.BLOCK).getOrThrow(BlockTags.INFINIBURN_OVERWORLD),
+                                    /* 环境光亮度 */ 0F,
+                                    new DimensionType.MonsterSettings(
+                                            /* 怪物生成的光照判定 */ UniformInt.of(0, 7),
+                                            /* 怪物生成的方块光照上限 */ 0),
+                                    DimensionType.Skybox.OVERWORLD,
+                                    CardinalLighting.Type.DEFAULT,
+                                    EnvironmentAttributeMap.builder()
+                                            .set(EnvironmentAttributes.FOG_COLOR, ARGB.vector3fFromRGB24(0xffc0d8ff))
+                                            .set(EnvironmentAttributes.SKY_COLOR, ARGB.vector3fFromRGB24(OverworldBiomes.calculateSkyColor(0.8F)))
+                                            .set(EnvironmentAttributes.AMBIENT_LIGHT_COLOR, ARGB.vector3fFromRGB24(0xff0a0a0a))
+                                            .set(EnvironmentAttributes.CLOUD_COLOR, ARGB.vector4fFromARGB32(ARGB.white(0.8F)))
+                                            .set(EnvironmentAttributes.CLOUD_HEIGHT, 192.33f)
+                                            .set(EnvironmentAttributes.BACKGROUND_MUSIC, BackgroundMusic.OVERWORLD)
+                                            .set(EnvironmentAttributes.BED_RULE, BedRule.CAN_SLEEP_WHEN_DARK)
+                                            .set(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, false)
+                                            .set(EnvironmentAttributes.NETHER_PORTAL_SPAWNS_PIGLINS, true)
+                                            .set(EnvironmentAttributes.AMBIENT_SOUNDS, AmbientSounds.LEGACY_CAVE_SETTINGS)
+                                            .build(),
+                                    context.lookup(Registries.TIMELINE).getOrThrow(TimelineTags.IN_OVERWORLD),
+                                    Optional.of(context.lookup(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD)))))
+                    // 为上面定义的维度类型注册自定义维度。
+                    // 整个维度只使用平原生物群系。
+                    .add(Registries.LEVEL_STEM, context -> {
+                        var plains = context.lookup(Registries.BIOME).getOrThrow(Biomes.PLAINS);
+                        var testDimensionType = context.lookup(Registries.DIMENSION_TYPE).getOrThrow(testDimensionTypeKey);
+                        var overworldNoiseSettings = context.lookup(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD);
 
-                                context.register(
-                                        ResourceKey.create(Registries.LEVEL_STEM, Identifier.fromNamespaceAndPath("testmod", "test_dimension")),
-                                        new LevelStem(
-                                                testDimensionType,
-                                                new NoiseBasedChunkGenerator(
-                                                        new FixedBiomeSource(plains),
-                                                        overworldNoiseSettings)));
-                            }),
-                    Set.of("testmod"));
-        }));
+                        context.register(
+                                ResourceKey.create(Registries.LEVEL_STEM, Identifier.fromNamespaceAndPath("testmod", "test_dimension")),
+                                new LevelStem(
+                                        testDimensionType,
+                                        new NoiseBasedChunkGenerator(
+                                                new FixedBiomeSource(plains),
+                                                overworldNoiseSettings)));
+                    });
+        });
 
         eventBus.addListener(this::onCommonSetup);
 
@@ -461,8 +455,8 @@ public class TestMod {
         final MutableTestFramework framework = FrameworkConfiguration
                 .builder(Identifier.fromNamespaceAndPath(MOD_ID, "tests"))
                 .clientConfiguration(() -> ClientConfiguration.builder()
-                        .toggleOverlayKey(GLFW.GLFW_KEY_O)
-                        .openManagerKey(GLFW.GLFW_KEY_M)
+                        .toggleOverlayKey(InputConstants.KEY_O)
+                        .openManagerKey(InputConstants.KEY_M)
                         .build())
                 .enable(Feature.CLIENT_SYNC, Feature.TEST_STORE)
                 .build()

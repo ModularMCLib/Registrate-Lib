@@ -382,7 +382,7 @@ open class FluidBuilder<T : BaseFlowingFluid, P : Any> : AbstractBuilder<Fluid, 
 		val ret = tag(ProviderType.FLUID_TAGS, *tags)
 		if (this.tags.isEmpty()) {
 			owner.setDataGenerator(sourceName, registryKey, ProviderType.FLUID_TAGS) { provider ->
-				val sourceKey = owner.get<Fluid, Fluid>(sourceName, registryKey).key
+				val sourceKey = owner.get<Fluid, Fluid>(sourceName, registryKey).key()
 				for (key in this.tags) provider.tag(key).add(sourceKey)
 			}
 		}

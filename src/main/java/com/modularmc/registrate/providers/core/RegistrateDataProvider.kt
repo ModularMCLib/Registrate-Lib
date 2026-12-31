@@ -27,7 +27,8 @@ import java.util.concurrent.ConcurrentHashMap
 /** 按收集事件的逻辑侧和依赖顺序组织模组的数据提供器，向下游提供器传递正确的注册表查询。 */
 open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, private val mod: String, event: GatherDataEvent) : DataProvider {
 	private val output = event.generator.packOutput
-	private val registriesLookup: CompletableFuture<HolderLookup.Provider> = event.lookupProvider
+	private val registriesLookup: CompletableFuture<HolderLookup.Provider> = event.worldLookupProvider
+	private val reloadableLookup: CompletableFuture<HolderLookup.Provider> = event.reloadableLookupProvider
 	private val subProviders = Object2ObjectLinkedOpenHashMap<ProviderType<*>, RegistrateProvider>()
 	private val prerequisites = Object2ObjectOpenHashMap<ProviderType<*>, ProviderType<*>>()
 	private val subGenerators = ConcurrentHashMap<GeneratorType<*>, Any>()
@@ -42,7 +43,7 @@ open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, pri
 
 			val dependency = known[prerequisite] as? RegistrateLookupFillerProvider
 			val lookup = dependency?.getFilledProvider() ?: registriesLookup
-			val provider = ProviderType.create(type, parent, known, output, lookup)
+			val provider = ProviderType.create(type, parent, known, output, lookup, reloadableLookup)
 			check(provider !is RegistrateTagsProvider<*> || TAG_TYPES[provider.registry()] === type) {
 				"Tag providers must be registered through ProviderType::registerTag"
 			}
@@ -67,7 +68,8 @@ open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, pri
 		DataGenBatch.attach(event, this)
 	}
 
-	internal fun runResources(cache: CachedOutput): CompletableFuture<*> = registriesLookup.thenCompose {
+	internal fun runResources(cache: CachedOutput): CompletableFuture<*> = reloadableLookup.thenCompose { registries ->
+		parent.dataGenInitializer.lootTables.validate(registries)
 		val runs = Object2ObjectOpenHashMap<ProviderType<*>, CompletableFuture<*>>(subProviders.size)
 		val iterator = subProviders.object2ObjectEntrySet().fastIterator()
 		while (iterator.hasNext()) {

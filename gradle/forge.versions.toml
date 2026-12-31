@@ -10,6 +10,6 @@ mmclutils = "0.1.0-SNAPSHOT"
 
 
 [libraries]
-mmclutils = { module = "com.modularmc.mmclutils:mmclutils-26.2", version.ref = "mmclutils" }
+mmclutils = { module = "com.modularmc.mmclutils:mmclutils-26.3", version.ref = "mmclutils" }
 
 [bundles]

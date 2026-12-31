@@ -3,7 +3,6 @@ package com.modularmc.registrate.providers.core
 import com.modularmc.registrate.AbstractRegistrate
 import com.modularmc.registrate.providers.RegistrateAdvancementProvider
 import com.modularmc.registrate.providers.RegistrateDataMapProvider
-import com.modularmc.registrate.providers.RegistrateDatapackProvider
 import com.modularmc.registrate.providers.RegistrateGenericProvider
 import com.modularmc.registrate.providers.RegistrateItemTagsProvider
 import com.modularmc.registrate.providers.RegistrateLangProvider
@@ -13,7 +12,6 @@ import com.modularmc.registrate.providers.generators.RegistrateBlockModelGenerat
 import com.modularmc.registrate.providers.generators.RegistrateItemModelGenerator
 import com.modularmc.registrate.providers.generators.RegistrateModelProvider
 import com.modularmc.registrate.providers.generators.RegistrateRecipeProvider
-import com.modularmc.registrate.providers.generators.RegistrateRecipeRunner
 import com.modularmc.registrate.providers.loot.RegistrateLootTableProvider
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 
@@ -24,6 +22,7 @@ import net.minecraft.data.PackOutput
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.Item
 import net.neoforged.fml.LogicalSide
+import net.neoforged.neoforge.data.event.DatapackRegistryGatherer
 import net.neoforged.neoforge.data.loading.DatagenModLoader
 
 import java.util.concurrent.CompletableFuture
@@ -43,9 +42,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 	fun cast(provider: RegistrateProvider): T = provider as T
 
 	/** 创建供子生成器回调使用的类型键。数据生成回调应复用返回的同一个键。 */
-	fun <R : Any> createGenerator(type: String): GeneratorType<R> = object : GeneratorType<R> {
-		override fun toString(): String = type
-	}
+	fun <R : Any> createGenerator(type: String): GeneratorType<R> = generator(type)
 
 	/** 本轮创建数据提供器时传入的上下文，包括所属模组、输出位置、异步注册表查询和已创建的依赖。 */
 	@JvmRecord
@@ -54,7 +51,10 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		val parent: AbstractRegistrate<*>,
 		val existing: Map<ProviderType<*>, RegistrateProvider>,
 		val output: PackOutput,
-		val provider: CompletableFuture<HolderLookup.Provider>,
+		/** 世界注册表查询，包含此提供器声明的前置依赖。 */
+		val worldLookupProvider: CompletableFuture<HolderLookup.Provider>,
+		/** 配方、进度和战利品等可重载注册表的基础查询。 */
+		val reloadableLookupProvider: CompletableFuture<HolderLookup.Provider>,
 	) {
 		/** 获取本轮已经创建的前置提供器。所需的类型键不在上下文中时抛出 [NoSuchElementException]。 */
 		fun <R : RegistrateProvider> require(other: ProviderType<R>): R = other.cast(existing.getValue(other))
@@ -66,27 +66,29 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		fun create(parent: AbstractRegistrate<*>, output: PackOutput, provider: CompletableFuture<HolderLookup.Provider>): T
 
 		/** 从通用上下文提取服务端工厂所需的参数后创建提供器。 */
-		override fun create(context: Context<T>): T = create(context.parent, context.output, context.provider)
+		override fun create(context: Context<T>): T = create(context.parent, context.output, context.worldLookupProvider)
 
 		/** 将此工厂作为可登记的提供器类型键使用。 */
 		fun asProvider(): ProviderType<T> = this
 	}
 
 	companion object {
+		private fun <R : Any> generator(name: String): GeneratorType<R> = object : GeneratorType<R> {
+			override fun toString(): String = name
+		}
+
+		/** 在 NeoForge 收集数据包条目时登记世界、维度和可重载注册表的引导回调。 */
 		@JvmField
-		val DYNAMIC = registerServerData("dynamic", ::RegistrateDatapackProvider)
+		val DYNAMIC = generator<DatapackRegistryGatherer>("dynamic")
 
 		@JvmField
 		val DATA_MAP = registerServerData("data_map", ::RegistrateDataMapProvider)
 
 		@JvmField
-		val RECIPE_RUNNER = registerServerData("recipe_runner", ::RegistrateRecipeRunner)
+		val ADVANCEMENT = generator<RegistrateAdvancementProvider>("advancement")
 
 		@JvmField
-		val ADVANCEMENT = registerServerData("advancement", ::RegistrateAdvancementProvider)
-
-		@JvmField
-		val LOOT = registerServerData("loot", ::RegistrateLootTableProvider)
+		val LOOT = generator<RegistrateLootTableProvider>("loot")
 
 		@JvmField
 		val BLOCK_TAGS = registerTag("tags/block", "blocks", Registries.BLOCK)
@@ -104,7 +106,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 				it.type,
 				"items",
 				it.output,
-				it.provider,
+				it.worldLookupProvider,
 				it.require(BLOCK_TAGS).contentsGetter(),
 			)
 		}
@@ -116,10 +118,8 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		val ENTITY_TAGS = registerTag("tags/entity", "entity_types", Registries.ENTITY_TYPE)
 
 		@JvmField
-		val GENERIC_SERVER = registerProvider(
-			"registrate_generic_server_provider",
-		) {
-			RegistrateGenericProvider(it.parent, it.output, it.provider, LogicalSide.SERVER, it.type)
+		val GENERIC_SERVER = registerProvider<RegistrateGenericProvider>("registrate_generic_server_provider") {
+			RegistrateGenericProvider(it, LogicalSide.SERVER)
 		}
 
 		@JvmField
@@ -134,7 +134,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 
 		@JvmField
 		val GENERIC_CLIENT = registerClientProvider<RegistrateGenericProvider>("registrate_generic_client_provider") {
-			ProviderType { RegistrateGenericProvider(it.parent, it.output, it.provider, LogicalSide.CLIENT, it.type) }
+			ProviderType { RegistrateGenericProvider(it, LogicalSide.CLIENT) }
 		}
 
 		@JvmField
@@ -144,7 +144,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		val ITEM_MODEL = MODEL.createGenerator<RegistrateItemModelGenerator>("item_model")
 
 		@JvmField
-		val RECIPE = RECIPE_RUNNER.createGenerator<RegistrateRecipeProvider>("recipe")
+		val RECIPE = generator<RegistrateRecipeProvider>("recipe")
 
 		/** 以 [name] 登记服务端数据提供器工厂，返回用于配置生成回调的类型键。 */
 		@JvmStatic
@@ -189,7 +189,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		/** 为内置或动态注册表登记按注册表键追加条目的标签提供器。已有提供器时复用其类型键。 */
 		@JvmStatic
 		fun <T : Any> registerTag(providerName: String, typeName: String, registryKey: ResourceKey<out Registry<T>>): ProviderType<KeyTags<T>> =
-			registerTag(providerName, registryKey) { KeyTags(it.parent, it.type, typeName, it.output, registryKey, it.provider) }
+			registerTag(providerName, registryKey) { KeyTags(it.parent, it.type, typeName, it.output, registryKey, it.worldLookupProvider) }
 
 		/** 组合所属模组、输出位置、已有依赖及查询，创建指定类型的数据提供器。 */
 		@JvmStatic
@@ -198,7 +198,8 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 			parent: AbstractRegistrate<*>,
 			existing: Map<ProviderType<*>, RegistrateProvider>,
 			output: PackOutput,
-			provider: CompletableFuture<HolderLookup.Provider>,
-		): T = type.create(Context(type, parent, existing, output, provider))
+			worldLookupProvider: CompletableFuture<HolderLookup.Provider>,
+			reloadableLookupProvider: CompletableFuture<HolderLookup.Provider>,
+		): T = type.create(Context(type, parent, existing, output, worldLookupProvider, reloadableLookupProvider))
 	}
 }

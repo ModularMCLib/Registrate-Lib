@@ -84,8 +84,8 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent
 import net.neoforged.neoforge.fluids.BaseFlowingFluid
 import net.neoforged.neoforge.fluids.BaseFlowingFluid.Flowing
 import net.neoforged.neoforge.fluids.FluidType
-import net.neoforged.neoforge.registries.DataPackRegistryEvent.NewRegistry
 import net.neoforged.neoforge.registries.DeferredHolder
+import net.neoforged.neoforge.registries.NewDatapackRegistryEvent
 import net.neoforged.neoforge.registries.NewRegistryEvent
 import net.neoforged.neoforge.registries.RegisterEvent
 import net.neoforged.neoforge.registries.RegistryBuilder
@@ -468,7 +468,7 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 		return self()
 	}
 
-	open val dataGenInitializer: DataProviderInitializer by lazy(LazyThreadSafetyMode.NONE, ::DataProviderInitializer)
+	open val dataGenInitializer: DataProviderInitializer by lazy(LazyThreadSafetyMode.NONE) { DataProviderInitializer(this) }
 
 	@JvmRecord
 	private data class RawTranslation(val key: TranslationKey, val declaration: LocalizationDeclaration, val source: TranslationSource)
@@ -620,7 +620,7 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 			val key = TranslationKey(modid, localization.key.get())
 			val source = TranslationSource(
 				localization.kind,
-				"Builder ${entry.id} in ${entry.key.registry()}",
+				"Builder ${entry.id} in ${entry.key().registry()}",
 			)
 			registry.add(key, locale, localization.declaration.get(), source, terminology())
 		}
@@ -840,7 +840,7 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 	}
 
 	/**
-	 * 注册一个仅在服务端加载的数据包注册表，客户端连接时可省略该注册表。
+	 * 注册一个仅在服务端加载的世界注册表，客户端连接时可省略该注册表。
 	 * 模组命名空间下的注册表从 `data/<数据包命名空间>/<模组标识>/<注册表路径>/` 读取数据。
 	 *
 	 * @param name 注册表标识的路径部分
@@ -851,7 +851,7 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 	open fun <R : Any> makeDatapackRegistry(name: String, codec: Codec<R>) = makeDatapackRegistry(name, codec, null)
 
 	/**
-	 * 注册数据包注册表。模组命名空间下的注册表从 `data/<数据包命名空间>/<模组标识>/<注册表路径>/` 读取数据。
+	 * 注册世界注册表。模组命名空间下的注册表从 `data/<数据包命名空间>/<模组标识>/<注册表路径>/` 读取数据。
 	 * 提供网络编解码器时，服务器会同步条目，客户端也须拥有该注册表，可通过 [net.minecraft.client.multiplayer.ClientPacketListener.registryAccess] 访问。
 	 * 网络编解码器为空时由服务端独立加载。
 	 *
@@ -862,11 +862,19 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 	 */
 	open fun <R : Any> makeDatapackRegistry(name: String, codec: Codec<R>, networkCodec: Codec<R>?): ResourceKey<Registry<R>> {
 		val registryId = ResourceKey.createRegistryKey<R>(Identifier.fromNamespaceAndPath(modid, name))
-		addModListener(
-			this,
-			NewRegistry::class.java,
-			Consumer { event: NewRegistry -> event.dataPackRegistry(registryId, codec, networkCodec) },
-		)
+		addModListener(this, NewDatapackRegistryEvent::class.java) { event ->
+			event.worldRegistry(registryId, codec, networkCodec)
+		}
+		return registryId
+	}
+
+	/**
+	 * 在模组初始化期间声明服务端可重载注册表。服务端启动和执行 `/reload` 时通过 [codec] 读取条目。
+	 * [name] 是当前模组下的注册表路径。返回的键可传给数据包收集器，条目不会同步到客户端。
+	 */
+	open fun <R : Any> makeReloadableRegistry(name: String, codec: Codec<R>): ResourceKey<Registry<R>> {
+		val registryId = ResourceKey.createRegistryKey<R>(Identifier.fromNamespaceAndPath(modid, name))
+		addModListener(this, NewDatapackRegistryEvent::class.java) { event -> event.reloadableRegistry(registryId, codec) }
 		return registryId
 	}
 
