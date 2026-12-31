@@ -20,7 +20,6 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition
 
 import java.util.function.Consumer
 import java.util.stream.Stream
-import javax.annotation.processing.Generated
 
 /** 生成所属模组的实体掉落表，使用当前数据生成轮次的注册表查询。 */
 open class RegistrateEntityLootTables(provider: HolderLookup.Provider, private val parent: AbstractRegistrate<*>, private val callback: Consumer<RegistrateEntityLootTables>) :
@@ -51,48 +50,20 @@ open class RegistrateEntityLootTables(provider: HolderLookup.Provider, private v
 	/** 返回实体掉落表使用的实体类型注册表查询。 */
 	fun entityLookup(): HolderLookup<EntityType<*>> = entityLookup
 
-	// GENERATED OVERRIDE START
-
-	/** Generated override to expose protected method: [EntityLootSubProvider.canHaveLootTable]  */
-	@Generated(
-		value = ["com.modularmc.registrate.test.meta.UpdateEntityLootTables"],
-		date = "Tue, 28 Apr 2026 01:45:14 GMT",
-	)
 	public override fun canHaveLootTable(entityType: EntityType<*>): Boolean = super.canHaveLootTable(entityType)
 
-	/** Generated override to expose protected method: [EntityLootSubProvider.killedByFrogVariant]  */
-	@Generated(
-		value = ["com.modularmc.registrate.test.meta.UpdateEntityLootTables"],
-		date = "Tue, 28 Apr 2026 01:45:14 GMT",
-	)
 	public override fun killedByFrogVariant(frogVariant: ResourceKey<FrogVariant>): LootItemCondition.Builder = super.killedByFrogVariant(frogVariant)
 
-	/** Generated override to expose protected method: [EntityLootSubProvider.add]  */
-	@Generated(
-		value = ["com.modularmc.registrate.test.meta.UpdateEntityLootTables"],
-		date = "Tue, 28 Apr 2026 01:45:14 GMT",
-	)
 	public override fun add(entityType: EntityType<*>, builder: LootTable.Builder) {
 		super.add(entityType, builder)
 	}
 
-	/** Generated override to expose protected method: [EntityLootSubProvider.add]  */
-	@Generated(
-		value = ["com.modularmc.registrate.test.meta.UpdateEntityLootTables"],
-		date = "Tue, 28 Apr 2026 01:45:14 GMT",
-	)
 	public override fun add(entityType: EntityType<*>, defaultLootTable: ResourceKey<LootTable>, builder: LootTable.Builder) {
 		super.add(entityType, defaultLootTable, builder)
 	}
-	// GENERATED OVERRIDE END
 
 	companion object {
-		// @formatter:off
-		// GENERATED STATIC START
-		/** Generated override to expose protected method: [EntityLootSubProvider.createSheepTable]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateEntityLootTables"], date = "Tue, 28 Apr 2026 01:45:14 GMT")
 		@JvmStatic
 		fun createSheepTable(woolItem: ItemLike): LootTable.Builder = EntityLootSubProvider.createSheepTable(woolItem)
-		// GENERATED STATIC END
 	}
 }
