@@ -53,9 +53,6 @@ RegistrateLib is a maintained fork of Registrate for the `com.modularmc.registra
 - `com.modularmc.registrate.test.gametests`
   - 可执行的运行时检查 / Executable runtime checks
 
-- `com.modularmc.registrate.test.meta`
-  - 维护生成的桥接方法和受保护的 API 清单 / Maintains generated bridge methods and protected API listings
-
 ## 公开 API 边界 / Public API Boundary
 
 将根包、`builders` 和 `util.entry` 视为面向下游的主要 API 表面。提供者和工具包也是可复用的，但它们主要用于支持 API，而非主要扩展点。

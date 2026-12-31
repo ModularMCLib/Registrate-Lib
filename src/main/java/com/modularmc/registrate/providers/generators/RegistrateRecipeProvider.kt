@@ -51,7 +51,6 @@ import net.neoforged.neoforge.common.conditions.ICondition
 
 import java.util.function.Supplier
 import javax.annotation.CheckReturnValue
-import javax.annotation.processing.Generated
 
 /** 在配方生成回调中提供注册表查询和配方构建入口，并将结果转交给本轮配方输出。 */
 open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, registries: HolderLookup.Provider, output: RecipeOutput) :
@@ -439,397 +438,243 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 			.save(this, safeKey(result.get()))
 	}
 
-	/** 沿用持有去皮原木的解锁条件，直接保存悬挂式告示牌配方。 */
-	open fun hangingSign(result: ItemLike, ingredient: ItemLike) {
-		hangingSignBuilder(result, Ingredient.of(ingredient))
-			.unlockedBy("has_stripped_logs", has(ingredient))
-			.save(output)
-	}
-
-	// @formatter:off
-	// GENERATED START - DO NOT EDIT BELOW THIS LINE
-
-	/** Generated override to expose protected method: [RecipeProvider.generateForEnabledBlockFamilies]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun generateForEnabledBlockFamilies(flagSet: FeatureFlagSet) {
 		super.generateForEnabledBlockFamilies(flagSet)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.netheriteSmithing]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun netheriteSmithing(base: Item, category: RecipeCategory, result: Item) {
 		super.netheriteSmithing(base, category, result)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.trimSmithing]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun trimSmithing(trimTemplate: Item, patternId: ResourceKey<TrimPattern>, id: ResourceKey<Recipe<*>>) {
 		super.trimSmithing(trimTemplate, patternId, id)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.twoByTwoPacker]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun twoByTwoPacker(category: RecipeCategory, result: ItemLike, ingredient: ItemLike) {
 		super.twoByTwoPacker(category, result, ingredient)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.threeByThreePacker]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun threeByThreePacker(category: RecipeCategory, result: ItemLike, ingredient: ItemLike, unlockedBy: String) {
 		super.threeByThreePacker(category, result, ingredient, unlockedBy)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.threeByThreePacker]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun threeByThreePacker(category: RecipeCategory, result: ItemLike, ingredient: ItemLike) {
 		super.threeByThreePacker(category, result, ingredient)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.planksFromLog]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun planksFromLog(result: ItemLike, logs: TagKey<Item>, count: Int) {
 		super.planksFromLog(result, logs, count)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.planksFromLogs]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun planksFromLogs(result: ItemLike, logs: TagKey<Item>, count: Int) {
 		super.planksFromLogs(result, logs, count)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.woodFromLogs]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun woodFromLogs(result: ItemLike, log: ItemLike) {
 		super.woodFromLogs(result, log)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.woodenBoat]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun woodenBoat(result: ItemLike, planks: ItemLike) {
 		super.woodenBoat(result, planks)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.chestBoat]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun chestBoat(chestBoat: ItemLike, boat: ItemLike) {
 		super.chestBoat(chestBoat, boat)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.buttonBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun buttonBuilder(result: ItemLike, base: Ingredient): RecipeBuilder = super.buttonBuilder(result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.doorBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun doorBuilder(result: ItemLike, base: Ingredient): RecipeBuilder = super.doorBuilder(result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.fenceBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun fenceBuilder(result: ItemLike, base: Ingredient): RecipeBuilder = super.fenceBuilder(result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.fenceGateBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun fenceGateBuilder(result: ItemLike, planks: Ingredient): RecipeBuilder = super.fenceGateBuilder(result, planks)
 
-	/** Generated override to expose protected method: [RecipeProvider.pressurePlate]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun pressurePlate(result: ItemLike, base: ItemLike) {
 		super.pressurePlate(result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.pressurePlateBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun pressurePlateBuilder(category: RecipeCategory, result: ItemLike, base: Ingredient): RecipeBuilder = super.pressurePlateBuilder(category, result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.slab]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun slab(category: RecipeCategory, result: ItemLike, base: ItemLike) {
 		super.slab(category, result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.shelf]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun shelf(result: ItemLike, strippedLogs: ItemLike) {
 		super.shelf(result, strippedLogs)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.slabBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun slabBuilder(category: RecipeCategory, result: ItemLike, base: Ingredient): RecipeBuilder = super.slabBuilder(category, result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.stairBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun stairBuilder(result: ItemLike, base: Ingredient): RecipeBuilder = super.stairBuilder(result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.trapdoorBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun trapdoorBuilder(result: ItemLike, base: Ingredient): RecipeBuilder = super.trapdoorBuilder(result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.signBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun signBuilder(result: ItemLike, planks: Ingredient): RecipeBuilder = super.signBuilder(result, planks)
 
-	/** Exposes [RecipeProvider.hangingSignBuilder]. */
-	@Generated(value = ["com.modularmc.registratetest.meta.UpdateRecipeProvider"])
 	public override fun hangingSignBuilder(result: ItemLike, ingredient: Ingredient): RecipeBuilder = super.hangingSignBuilder(result, ingredient)
 
-	/** Generated override to expose protected method: [RecipeProvider.colorItemWithDye]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun colorItemWithDye(dyes: List<Item>, items: List<Item>, groupName: String, category: RecipeCategory) {
 		super.colorItemWithDye(dyes, items, groupName, category)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.carpet]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun carpet(result: ItemLike, sourceItem: ItemLike) {
 		super.carpet(result, sourceItem)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.bedFromPlanksAndWool]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun bedFromPlanksAndWool(result: ItemLike, wool: ItemLike) {
 		super.bedFromPlanksAndWool(result, wool)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.banner]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun banner(result: ItemLike, wool: ItemLike) {
 		super.banner(result, wool)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.stainedGlassFromGlassAndDye]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun stainedGlassFromGlassAndDye(result: ItemLike, dye: ItemLike) {
 		super.stainedGlassFromGlassAndDye(result, dye)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.dryGhast]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun dryGhast(result: ItemLike) {
 		super.dryGhast(result)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.harness]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun harness(result: ItemLike, wool: ItemLike) {
 		super.harness(result, wool)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.stainedGlassPaneFromStainedGlass]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun stainedGlassPaneFromStainedGlass(result: ItemLike, stainedGlass: ItemLike) {
 		super.stainedGlassPaneFromStainedGlass(result, stainedGlass)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.stainedGlassPaneFromGlassPaneAndDye]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun stainedGlassPaneFromGlassPaneAndDye(result: ItemLike, dye: ItemLike) {
 		super.stainedGlassPaneFromGlassPaneAndDye(result, dye)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.coloredTerracottaFromTerracottaAndDye]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun coloredTerracottaFromTerracottaAndDye(result: ItemLike, dye: ItemLike) {
 		super.coloredTerracottaFromTerracottaAndDye(result, dye)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.concretePowder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun concretePowder(result: ItemLike, dye: ItemLike) {
 		super.concretePowder(result, dye)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.candle]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun candle(result: ItemLike, dye: ItemLike) {
 		super.candle(result, dye)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.wall]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun wall(category: RecipeCategory, result: ItemLike, base: ItemLike) {
 		super.wall(category, result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.wallBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun wallBuilder(category: RecipeCategory, result: ItemLike, base: Ingredient): RecipeBuilder = super.wallBuilder(category, result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.polished]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun polished(category: RecipeCategory, result: ItemLike, base: ItemLike) {
 		super.polished(category, result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.polishedBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun polishedBuilder(category: RecipeCategory, result: ItemLike, base: Ingredient): RecipeBuilder = super.polishedBuilder(category, result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.cut]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun cut(category: RecipeCategory, result: ItemLike, base: ItemLike) {
 		super.cut(category, result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.cutBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun cutBuilder(category: RecipeCategory, result: ItemLike, base: Ingredient): ShapedRecipeBuilder = super.cutBuilder(category, result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.chiseled]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun chiseled(category: RecipeCategory, result: ItemLike, base: ItemLike) {
 		super.chiseled(category, result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.mosaicBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun mosaicBuilder(category: RecipeCategory, result: ItemLike, base: ItemLike) {
 		super.mosaicBuilder(category, result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.chiseledBuilder]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun chiseledBuilder(category: RecipeCategory, result: ItemLike, base: Ingredient): ShapedRecipeBuilder = super.chiseledBuilder(category, result, base)
 
-	/** Generated override to expose protected method: [RecipeProvider.stonecutterResultFromBase]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun stonecutterResultFromBase(category: RecipeCategory, result: ItemLike, base: ItemLike) {
 		super.stonecutterResultFromBase(category, result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.stonecutterResultFromBase]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun stonecutterResultFromBase(category: RecipeCategory, result: ItemLike, base: ItemLike, count: Int) {
 		super.stonecutterResultFromBase(category, result, base, count)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.smeltingResultFromBase]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun smeltingResultFromBase(result: ItemLike, base: ItemLike) {
 		super.smeltingResultFromBase(result, base)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.nineBlockStorageRecipes]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun nineBlockStorageRecipes(unpackedFormCategory: RecipeCategory, unpackedForm: ItemLike, packedFormCategory: RecipeCategory, packedForm: ItemLike) {
 		super.nineBlockStorageRecipes(unpackedFormCategory, unpackedForm, packedFormCategory, packedForm)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.copySmithingTemplate]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun copySmithingTemplate(smithingTemplate: ItemLike, baseMaterial: ItemLike) {
 		super.copySmithingTemplate(smithingTemplate, baseMaterial)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.copySmithingTemplate]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun copySmithingTemplate(smithingTemplate: ItemLike, baseMaterials: Ingredient) {
 		super.copySmithingTemplate(smithingTemplate, baseMaterials)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.cookRecipes]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun <T : AbstractCookingRecipe> cookRecipes(source: String, factory: AbstractCookingRecipe.Factory<T>, cookingTime: Int) {
 		super.cookRecipes(source, factory, cookingTime)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.waxRecipes]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun waxRecipes(flagSet: FeatureFlagSet) {
 		super.waxRecipes(flagSet)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.grate]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun grate(grateBlock: Block, material: Block) {
 		super.grate(grateBlock, material)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.copperBulb]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun copperBulb(copperBulb: Block, copperMaterial: Block) {
 		super.copperBulb(copperBulb, copperMaterial)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.waxedChiseled]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun waxedChiseled(result: Block, material: Block) {
 		super.waxedChiseled(result, material)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.suspiciousStew]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun suspiciousStew(item: Item, effectHolder: SuspiciousEffectHolder) {
 		super.suspiciousStew(item, effectHolder)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.dyedItem]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun dyedItem(target: Item, group: String) {
 		super.dyedItem(target, group)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.dyedShulkerBoxRecipe]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun dyedShulkerBoxRecipe(dye: Item, dyedResult: Item) {
 		super.dyedShulkerBoxRecipe(dye, dyedResult)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.dyedBundleRecipe]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun dyedBundleRecipe(dye: Item, dyedResult: Item) {
 		super.dyedBundleRecipe(dye, dyedResult)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.generateRecipes]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun generateRecipes(family: BlockFamily, flagSet: FeatureFlagSet) {
 		super.generateRecipes(family, flagSet)
 	}
 
-	/** Generated override to expose protected method: [RecipeProvider.getBaseBlockForCrafting]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun getBaseBlockForCrafting(family: BlockFamily, variant: BlockFamily.Variant): Block = super.getBaseBlockForCrafting(family, variant)
 
-	/** Generated override to expose protected method: [RecipeProvider.has]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun has(count: MinMaxBounds.Ints, item: ItemLike): Criterion<InventoryChangeTrigger.TriggerInstance> = super.has(count, item)
 
-	/** Generated override to expose protected method: [RecipeProvider.has]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun has(item: ItemLike): Criterion<InventoryChangeTrigger.TriggerInstance> = super.has(item)
 
-	/** Generated override to expose protected method: [RecipeProvider.has]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun has(tag: TagKey<Item>): Criterion<InventoryChangeTrigger.TriggerInstance> = super.has(tag)
 
-	/** Generated override to expose protected method: [RecipeProvider.tag]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun tag(id: TagKey<Item>): Ingredient = super.tag(id)
 
-	/** Generated override to expose protected method: [RecipeProvider.shaped]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun shaped(category: RecipeCategory, stack: ItemStackTemplate): ShapedRecipeBuilder = super.shaped(category, stack)
 
-	/** Generated override to expose protected method: [RecipeProvider.shaped]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun shaped(category: RecipeCategory, item: ItemLike): ShapedRecipeBuilder = super.shaped(category, item)
 
-	/** Generated override to expose protected method: [RecipeProvider.shaped]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun shaped(category: RecipeCategory, item: ItemLike, count: Int): ShapedRecipeBuilder = super.shaped(category, item, count)
 
-	/** Generated override to expose protected method: [RecipeProvider.shapeless]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun shapeless(category: RecipeCategory, result: ItemStackTemplate): ShapelessRecipeBuilder = super.shapeless(category, result)
 
-	/** Generated override to expose protected method: [RecipeProvider.shapeless]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun shapeless(category: RecipeCategory, item: ItemLike): ShapelessRecipeBuilder = super.shapeless(category, item)
 
-	/** Generated override to expose protected method: [RecipeProvider.shapeless]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
-	public override fun shapeless(category: RecipeCategory, item: ItemLike, count: Int): ShapelessRecipeBuilder = super.shapeless(category, item, count) // GENERATED END
+	public override fun shapeless(category: RecipeCategory, item: ItemLike, count: Int): ShapelessRecipeBuilder = super.shapeless(category, item, count)
 
 	companion object {
 		const val DEFAULT_SMELT_TIME: Int = 200
@@ -837,48 +682,30 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 		const val DEFAULT_SMOKE_TIME: Int = DEFAULT_BLAST_TIME
 		const val DEFAULT_CAMPFIRE_TIME: Int = DEFAULT_SMELT_TIME * 3
 
-		/** Generated override to expose protected method: [RecipeProvider.insideOf]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun insideOf(block: Block): Criterion<EnterBlockTrigger.TriggerInstance> = RecipeProvider.insideOf(block)
 
-		/** Generated override to expose protected method: [RecipeProvider.inventoryTrigger]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun inventoryTrigger(vararg predicates: ItemPredicate.Builder): Criterion<InventoryChangeTrigger.TriggerInstance> = RecipeProvider.inventoryTrigger(*predicates)
 
-		/** Generated override to expose protected method: [RecipeProvider.inventoryTrigger]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun inventoryTrigger(vararg predicates: ItemPredicate): Criterion<InventoryChangeTrigger.TriggerInstance> = RecipeProvider.inventoryTrigger(*predicates)
 
-		/** Generated override to expose protected method: [RecipeProvider.getHasName]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun getHasName(baseBlock: ItemLike): String = RecipeProvider.getHasName(baseBlock)
 
-		/** Generated override to expose protected method: [RecipeProvider.getItemName]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun getItemName(itemLike: ItemLike): String = RecipeProvider.getItemName(itemLike)
 
-		/** Generated override to expose protected method: [RecipeProvider.getSimpleRecipeName]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun getSimpleRecipeName(itemLike: ItemLike): String = RecipeProvider.getSimpleRecipeName(itemLike)
 
-		/** Generated override to expose protected method: [RecipeProvider.getConversionRecipeName]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun getConversionRecipeName(product: ItemLike, material: ItemLike): String = RecipeProvider.getConversionRecipeName(product, material)
 
-		/** Generated override to expose protected method: [RecipeProvider.getSmeltingRecipeName]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun getSmeltingRecipeName(product: ItemLike): String = RecipeProvider.getSmeltingRecipeName(product)
 
-		/** Generated override to expose protected method: [RecipeProvider.getBlastingRecipeName]  */
-		@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 		@JvmStatic
 		fun getBlastingRecipeName(product: ItemLike): String = RecipeProvider.getBlastingRecipeName(product)
 	}
