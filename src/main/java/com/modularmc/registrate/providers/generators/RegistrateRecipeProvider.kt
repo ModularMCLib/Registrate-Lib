@@ -3,19 +3,22 @@
 
 package com.modularmc.registrate.providers.generators
 
+import com.modularmc.registrate.AbstractRegistrate
 import com.modularmc.registrate.providers.core.ProviderType
 import com.modularmc.registrate.util.DataIngredient
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 
 import net.minecraft.advancements.Advancement
 import net.minecraft.advancements.AdvancementHolder
-import net.minecraft.advancements.Criterion
-import net.minecraft.advancements.criterion.EnterBlockTrigger
-import net.minecraft.advancements.criterion.InventoryChangeTrigger
-import net.minecraft.advancements.criterion.ItemPredicate
-import net.minecraft.advancements.criterion.MinMaxBounds
+import net.minecraft.advancements.predicates.ItemPredicate
+import net.minecraft.advancements.predicates.MinMaxBounds
+import net.minecraft.advancements.triggers.Criterion
+import net.minecraft.advancements.triggers.EnterBlockTrigger
+import net.minecraft.advancements.triggers.InventoryChangeTrigger
 import net.minecraft.core.Holder
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.HolderLookup
+import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.data.BlockFamily
@@ -27,6 +30,8 @@ import net.minecraft.data.recipes.ShapedRecipeBuilder
 import net.minecraft.data.recipes.ShapelessRecipeBuilder
 import net.minecraft.data.recipes.SimpleCookingRecipeBuilder
 import net.minecraft.data.recipes.SingleItemRecipeBuilder
+import net.minecraft.data.worldgen.BootstrapContext
+import net.minecraft.data.worldgen.BootstrapContextAccess
 import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
 import net.minecraft.tags.TagKey
@@ -49,57 +54,42 @@ import net.minecraft.world.level.block.SuspiciousEffectHolder
 import net.neoforged.neoforge.common.Tags
 import net.neoforged.neoforge.common.conditions.ICondition
 
+import java.util.Optional
 import java.util.function.Supplier
 import javax.annotation.CheckReturnValue
 import javax.annotation.processing.Generated
 
 /** 在配方生成回调中提供注册表查询和配方构建入口，并将结果转交给本轮配方输出。 */
-open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, registries: HolderLookup.Provider, output: RecipeOutput) :
-	RecipeProvider(registries, output),
+open class RegistrateRecipeProvider(private val owner: AbstractRegistrate<*>, private val recipes: BootstrapContext<Recipe<*>>, advancements: BootstrapContext<Advancement>) :
+	RecipeProvider(recipes, advancements),
+	BootstrapContextAccess by recipes,
 	RecipeOutput {
-	private val itemLookup = registries.lookupOrThrow(Registries.ITEM)
-	private val blockLookup = registries.lookupOrThrow(Registries.BLOCK)
-	private val entityLookup = registries.lookupOrThrow(Registries.ENTITY_TYPE)
-
-	/** 提交指定键下的配方和可选的解锁进度。 */
-	override fun accept(id: ResourceKey<Recipe<*>>, recipe: Recipe<*>, advancement: AdvancementHolder?) = output.accept(id, recipe, advancement)
-
 	/** 提交配方、可选的解锁进度以及数据包加载时使用的条件。 */
 	override fun accept(id: ResourceKey<Recipe<*>>, recipe: Recipe<*>, advancement: AdvancementHolder?, vararg conditions: ICondition) = output.accept(id, recipe, advancement, *conditions)
 
 	/** 从本轮配方输出取得解锁进度构建器。 */
 	override fun advancement(): Advancement.Builder = output.advancement()
 
-	/** 要求本轮配方输出同时写入配方的根进度。 */
-	override fun includeRootAdvancement() = output.includeRootAdvancement()
+	/** 向引导上下文查询可枚举的注册表，避免使用 Java 接口默认的空查询。 */
+	override fun <S : Any> holderLookup(key: ResourceKey<out Registry<out S>>): Optional<HolderLookup<S>> = recipes.holderLookup(key)
 
-	/** 执行模组的配方生成回调。生成器引用在回调期间可通过所属任务取得，回调结束后清除。 */
-	public override fun buildRecipes() {
-		runner.provider = this
-		try {
-			runner.owner.genData(ProviderType.RECIPE, this)
-		} finally {
-			runner.provider = null
-		}
-	}
-
-	/** 返回此轮配方生成使用的注册表查询集合。 */
-	fun registries(): HolderLookup.Provider = registries
+	/** 在原版配方和进度引导上下文中执行模组的配方回调。 */
+	public override fun buildRecipes() = owner.genData(ProviderType.RECIPE, this)
 
 	/** 返回此轮配方生成使用的物品注册表查询。 */
-	fun itemLookup(): HolderLookup<Item> = itemLookup
+	fun itemLookup(): HolderGetter<Item> = items
 
 	/** 返回此轮配方生成使用的方块注册表查询。 */
-	fun blockLookup(): HolderLookup<Block> = blockLookup
+	fun blockLookup(): HolderGetter<Block> = lookup(Registries.BLOCK)
 
 	/** 返回此轮配方生成使用的实体类型注册表查询。 */
-	fun entityLookup(): HolderLookup<EntityType<*>> = entityLookup
+	fun entityLookup(): HolderGetter<EntityType<*>> = lookup(Registries.ENTITY_TYPE)
 
 	/** 按键查询对应的注册表引用。找不到注册表或条目时抛出异常。 */
-	fun <T : Any> resolve(key: ResourceKey<T>): Holder<T> = registries.lookupOrThrow(key.registryKey()).getOrThrow(key)
+	fun <T : Any> resolve(key: ResourceKey<T>): Holder<T> = lookup(key.registryKey()).getOrThrow(key)
 
 	/** 取 [id] 的路径并将斜杠替换为下划线，再以配方所属模组为命名空间。 */
-	fun safeId(id: Identifier): Identifier = Identifier.fromNamespaceAndPath(runner.owner.modid, safeName(id))
+	fun safeId(id: Identifier): Identifier = Identifier.fromNamespaceAndPath(owner.modid, safeName(id))
 
 	/** 以材料的标识推导当前模组下的配方标识。 */
 	fun safeId(source: DataIngredient): Identifier = safeId(source.id)
@@ -110,7 +100,7 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 	/** 从资源路径生成当前模组的配方注册键。 */
 	fun safeKey(id: Identifier): ResourceKey<Recipe<*>> = ResourceKey.create(
 		Registries.RECIPE,
-		Identifier.fromNamespaceAndPath(runner.owner.modid, safeName(id)),
+		Identifier.fromNamespaceAndPath(owner.modid, safeName(id)),
 	)
 
 	/** 使用材料的标识生成当前模组的配方注册键。 */
@@ -439,6 +429,13 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 			.save(this, safeKey(result.get()))
 	}
 
+	/** 沿用持有去皮原木的解锁条件，直接保存悬挂式告示牌配方。 */
+	open fun hangingSign(result: ItemLike, ingredient: ItemLike) {
+		hangingSignBuilder(result, Ingredient.of(ingredient))
+			.unlockedBy("has_stripped_logs", has(ingredient))
+			.save(output)
+	}
+
 	// @formatter:off
 	// GENERATED START - DO NOT EDIT BELOW THIS LINE
 
@@ -562,11 +559,9 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun signBuilder(result: ItemLike, planks: Ingredient): RecipeBuilder = super.signBuilder(result, planks)
 
-	/** Generated override to expose protected method: [RecipeProvider.hangingSign]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
-	public override fun hangingSign(result: ItemLike, ingredient: ItemLike) {
-		super.hangingSign(result, ingredient)
-	}
+	/** Exposes [RecipeProvider.hangingSignBuilder]. */
+	@Generated(value = ["com.modularmc.registratetest.meta.UpdateRecipeProvider"])
+	public override fun hangingSignBuilder(result: ItemLike, ingredient: Ingredient): RecipeBuilder = super.hangingSignBuilder(result, ingredient)
 
 	/** Generated override to expose protected method: [RecipeProvider.colorItemWithDye]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
@@ -579,6 +574,12 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 	public override fun carpet(result: ItemLike, sourceItem: ItemLike) {
 		super.carpet(result, sourceItem)
 	}
+
+	/** 提供可继续配置材料和解锁条件的地毯配方构建器。 */
+	public override fun carpetBuilder(category: RecipeCategory, result: ItemLike, base: Ingredient): ShapedRecipeBuilder = super.carpetBuilder(category, result, base)
+
+	/** 将羊毛台阶合成坐垫的配方写入本轮输出。 */
+	public override fun cushionRecipe(woolSlab: Item, result: Item) = super.cushionRecipe(woolSlab, result)
 
 	/** Generated override to expose protected method: [RecipeProvider.bedFromPlanksAndWool]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")

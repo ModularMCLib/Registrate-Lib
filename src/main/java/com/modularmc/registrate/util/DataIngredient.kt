@@ -4,9 +4,9 @@ import com.modularmc.registrate.providers.generators.RegistrateRecipeProvider
 import com.modularmc.registrate.providers.generators.RegistrateRecipeProvider.Companion.inventoryTrigger
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 
-import net.minecraft.advancements.Criterion
-import net.minecraft.advancements.criterion.InventoryChangeTrigger.TriggerInstance
-import net.minecraft.advancements.criterion.ItemPredicate
+import net.minecraft.advancements.predicates.ItemPredicate
+import net.minecraft.advancements.triggers.Criterion
+import net.minecraft.advancements.triggers.InventoryChangeTrigger.TriggerInstance
 import net.minecraft.core.HolderSet
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier

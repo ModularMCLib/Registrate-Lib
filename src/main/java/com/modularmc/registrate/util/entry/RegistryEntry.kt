@@ -12,10 +12,10 @@ import java.util.function.Predicate
 
 /** 延迟绑定的注册条目引用，可读取注册元数据，也可在其他注册表中查询同名条目。 */
 open class RegistryEntry<R : Any, S : R>(private val owner: AbstractRegistrate<*>, holder: DeferredHolder<R, S>) :
-	DeferredHolder<R, S>(holder.key),
+	DeferredHolder<R, S>(holder.key()),
 	NonNullSupplier<S> {
 	/** 返回该条目附带的声明。注册引用尚未绑定时也可以读取。 */
-	open fun metadata(): EntryMetadata = owner.getEntryMetadata(key)
+	open fun metadata(): EntryMetadata = owner.getEntryMetadata(key())
 
 	/** 按注册表键查询当前模组提交的同名条目，缺少时抛出 [IllegalArgumentException]。 */
 	open fun <X : Any, Y : X> getSibling(registryType: ResourceKey<out Registry<X>>): RegistryEntry<X, Y> = owner.get(id.path, registryType)

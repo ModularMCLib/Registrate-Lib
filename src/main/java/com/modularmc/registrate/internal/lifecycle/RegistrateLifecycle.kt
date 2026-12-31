@@ -7,6 +7,7 @@ import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.IEventBus
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent
 import net.neoforged.neoforge.data.event.GatherDataEvent
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent
 import net.neoforged.neoforge.registries.RegisterEvent
 
@@ -56,6 +57,7 @@ class RegistrateLifecycle(private val owner: AbstractRegistrate<*>, private val 
 		}
 
 		if (hooks.doDatagen()) {
+			OneTimeEventReceiver.addModListener(owner, GatherDataRegistryEntriesEvent::class.java) { owner.dataGenInitializer.gather(it) }
 			OneTimeEventReceiver.addModListener(owner, GatherDataEvent.Client::class.java, hooks::onData)
 			OneTimeEventReceiver.addModListener(owner, GatherDataEvent.Server::class.java, hooks::onData)
 		}

@@ -103,7 +103,7 @@ public static final BlockEntry<MyStairsBlock> MY_STAIRS = REGISTRATE
         .block("my_stairs", MyStairsBlock::new)
         .simpleItem()  // 或 .item() 进行自定义 / or .item() for custom
         .tag(BlockTags.STAIRS)
-        .blockstate(() -> (ctx, prov) -> prov.stairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
+        .blockstate(() -> (ctx, prov) -> prov.generateStairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
         .lang("Special Stairs")
         .register();
 ```
@@ -134,20 +134,39 @@ public class ItemBuilder<T extends Item, P>
 | `defaultLang()`                                                     | 自动生成语言条目 / Auto-generate lang entry        |
 | `lang(String)`                                                      | 自定义语言名称 / Custom lang name                 |
 | `recipe(NonNullBiConsumer)`                                         | 添加配方生成 / Add recipe                        |
-| `burnTime(int)`                                                     | 设置燃料燃烧时间（tick）/ Set fuel burn time (ticks) |
-| `compostable(float)`                                                | 设置堆肥机概率 / Set composter chance             |
+| `cookingFuel(ResourceKey<ContextIntProvider>)`                        | 引用燃烧时间提供器 / Reference a burn time provider |
+| `compostable(ResourceKey<ContextIntProvider>)`                        | 引用堆肥层数提供器 / Reference a compost layer provider |
+| `burnTime(int)`                                                     | 设置熔炉燃烧时间（正整数，单位为游戏刻）/ Set a positive furnace burn time in ticks |
+| `compostable(float)`                                                | 设置堆肥桶增加一层的概率 / Set the chance of adding a compost layer (`0.0–1.0`) |
 | `clientExtension(NonNullSupplier<Supplier<IClientItemExtensions>>)` | 添加客户端扩展 / Add client item extensions       |
 | `tag(TagKey<Item>...)`                                              | 添加物品标签 / Add item tags                     |
 | `register()`                                                        | 返回 `ItemEntry<T>` / Returns `ItemEntry<T>` |
 
+已有数值提供器时直接传入它的注册键。下面的物品复用原版的煤炭燃烧时间和 50% 堆肥概率，无需为这两个组件生成额外文件。
+
+Pass registry keys to reuse existing providers. This item uses the burn time of coal and a 50% composting chance without generating extra files for either component.
+
+```java
+REGISTRATE.item("plant_charcoal", Item::new)
+    .cookingFuel(ContextIntProviders.COOKING_TIME_COAL)
+    .compostable(ContextIntProviders.COMPOSTABLE_LOW_MEDIUM)
+    .register();
+```
+
+`burnTime` 和自定义堆肥概率需要运行 DataGen，并将生成的 `data/<modid>/context_int_provider/` 目录打入模组。烟熏炉和高炉默认消耗一半的燃烧时间，向下取整。堆肥概率为 `0` 时不会增加层数，正概率时空桶的第一层必定成功。`0.3`、`0.5`、`0.65`、`0.85` 和 `1` 复用原版预设。重复配置同一个组件时，最后一次调用生效。
+
+Run DataGen for `burnTime` and custom composting chances. Include `data/<modid>/context_int_provider/` in your mod. Smokers and blast furnaces halve the burn time by default, rounding down. A chance of `0` adds no layers. A positive chance always adds the first layer to an empty composter. Chances of `0.3`, `0.5`, `0.65`, `0.85` and `1` use vanilla presets. The last call for each component wins.
+
 ### 示例 / Example
 
 ```java
+import net.neoforged.neoforge.common.Tags;
+
 public static final ItemEntry<Item> MY_ITEM = REGISTRATE
         .item("my_item", Item::new)
         .properties(p -> p.food(new FoodProperties.Builder()
                 .nutrition(4).saturationModifier(0.5f).build()))
-        .tag(ItemTags.FOOD)
+        .tag(Tags.Items.FOODS)
         .tab(MyMod.CREATIVE_TAB)
         .register();
 ```
