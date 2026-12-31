@@ -17,10 +17,10 @@ RegistrateLib has a built-in automatic data generation system. When you register
 | `RECIPE`          | `RegistrateRecipeProvider`                            | 配方 / Recipes                            |
 | `ADVANCEMENT`      | `RegistrateAdvancementProvider`                       | 进度 / Advancements                      |
 | `LOOT`             | `RegistrateLootTableProvider`                         | 战利品表 / Loot tables                     |
-| `BLOCK_TAGS`       | `RegistrateTagsProvider.IntrinsicTags<Block>`         | 方块标签 / Block tags                      |
+| `BLOCK_TAGS`       | `RegistrateTagsProvider.KeyTags<Block>`               | 方块标签 / Block tags                      |
 | `ITEM_TAGS`        | `RegistrateItemTagsProvider`                          | 物品标签 / Item tags                       |
-| `FLUID_TAGS`       | `RegistrateTagsProvider.IntrinsicTags<Fluid>`         | 流体标签 / Fluid tags                      |
-| `ENTITY_TAGS`      | `RegistrateTagsProvider.IntrinsicTags<EntityType<?>>` | 实体标签 / Entity type tags                |
+| `FLUID_TAGS`       | `RegistrateTagsProvider.KeyTags<Fluid>`               | 流体标签 / Fluid tags                      |
+| `ENTITY_TAGS`      | `RegistrateTagsProvider.KeyTags<EntityType<?>>`       | 实体标签 / Entity type tags                |
 | `ENCHANTMENT_TAGS` | `RegistrateTagsProvider.KeyTags<Enchantment>`          | 附魔标签 / Enchantment tags                |
 | `GENERIC_SERVER`   | `RegistrateGenericProvider`                           | 通用服务端提供者 / Generic server provider     |
 
@@ -52,13 +52,10 @@ These are finer-grained generator keys, typically used in builder `.setData()`.
 Most builders provide direct methods to configure data generation:
 
 ```java
-// 方块 — 方块状态、模型、战利品、配方、语言
-// Block — blockstate, model, loot, recipe, lang
 REGISTRATE.block("my_block", MyBlock::new)
-    .blockstate(() -> (ctx, prov) -> prov.simpleBlock(ctx.getEntry()))
-    .loot((prov, block) -> { /* ... */ })       // 战利品表 / loot
-    .recipe((ctx, prov) -> { /* ... */ })       // 配方 / recipe
-    .lang("My Block")                           // 语言 / lang
+    .simpleItem()
+    .blockstate(() -> (ctx, prov) -> prov.createTrivialCube(ctx.getEntry()))
+    .lang("My Block")
     .defaultLoot()
     .register();
 ```
@@ -103,6 +100,7 @@ Tag management can be done via builder chaining or manually in data generators.
 
 ```java
 REGISTRATE.block("my_block", Block::new)
+    .simpleItem()
     .tag(BlockTags.STAIRS, BlockTags.DRAGON_IMMUNE)
     .tag(BlockTags.WITHER_IMMUNE)
     .register();
@@ -114,10 +112,14 @@ REGISTRATE.item("my_item", Item::new)
 
 ### 手动使用 / Manual Usage
 
+26.2 的 `TagAppender<T>` 接收 `ResourceKey<T>`。给物品标签添加条目时，使用物品的注册键。内置和动态注册表都通过 `ProviderType.registerTag(providerName, typeName, registryKey)` 登记标签提供者。
+
+In 26.2, `TagAppender<T>` takes a `ResourceKey<T>`. Use an item key for an item tag. Register tag providers for both built-in and dynamic registries with `ProviderType.registerTag(providerName, typeName, registryKey)`.
+
 ```java
+ItemEntry<Item> myItem = REGISTRATE.item("my_item", Item::new).register();
 REGISTRATE.addDataGenerator(ProviderType.ITEM_TAGS, provider -> {
-    provider.tag(ItemTags.STAIRS)
-            .add(MY_BLOCK.getKey());
+    provider.tag(ItemTags.BEDS).add(myItem.getKey());
 });
 ```
 
@@ -127,7 +129,8 @@ REGISTRATE.addDataGenerator(ProviderType.ITEM_TAGS, provider -> {
 // ItemTagsProvider 支持从方块标签复制到物品标签
 // ItemTagsProvider supports copying block tags to item tags
 REGISTRATE.addDataGenerator(ProviderType.ITEM_TAGS, provider -> {
-    provider.copy(BlockTags.STAIRS, ItemTags.STAIRS);
+    var stairs = BlockItemTags.STAIRS;
+    provider.copy(stairs.block(), stairs.item());
 });
 ```
 
@@ -140,6 +143,7 @@ Add recipes in builders via `.recipe()`:
 
 ```java
 REGISTRATE.block("my_block", MyBlock::new)
+    .simpleItem()
     .recipe((ctx, prov) -> {
         prov.shaped(RecipeCategory.MISC, ctx.getEntry())
             .pattern("DDD").pattern("DED").pattern("DDD")
@@ -174,6 +178,8 @@ REGISTRATE.block("my_block", MyBlock::new)
 | `wall(...)`                                                        | 墙配方 / Wall recipe                             |
 | `door(...)`                                                        | 门配方 / Door recipe                             |
 | `trapDoor(...)`                                                    | 活板门配方 / Trapdoor recipe                       |
+| `hangingSign(result, ingredient)`                                    | 按持有原料的条件解锁并保存悬挂式告示牌配方 / Save a hanging sign recipe unlocked by the input item |
+| `hangingSignBuilder(result, ingredient)`                             | 传入 `Ingredient`，设置解锁条件后调用 `save` / Pass an `Ingredient`, set the unlock criteria, then call `save` |
 
 ---
 

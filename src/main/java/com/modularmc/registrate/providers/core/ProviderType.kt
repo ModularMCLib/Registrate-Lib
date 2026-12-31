@@ -8,7 +8,6 @@ import com.modularmc.registrate.providers.RegistrateGenericProvider
 import com.modularmc.registrate.providers.RegistrateItemTagsProvider
 import com.modularmc.registrate.providers.RegistrateLangProvider
 import com.modularmc.registrate.providers.RegistrateTagsProvider
-import com.modularmc.registrate.providers.RegistrateTagsProvider.IntrinsicTags
 import com.modularmc.registrate.providers.RegistrateTagsProvider.KeyTags
 import com.modularmc.registrate.providers.generators.RegistrateBlockModelGenerator
 import com.modularmc.registrate.providers.generators.RegistrateItemModelGenerator
@@ -20,7 +19,6 @@ import com.modularmc.registrate.util.nullness.NonNullSupplier
 
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.Registry
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.data.PackOutput
 import net.minecraft.resources.ResourceKey
@@ -29,7 +27,6 @@ import net.neoforged.fml.LogicalSide
 import net.neoforged.neoforge.data.loading.DatagenModLoader
 
 import java.util.concurrent.CompletableFuture
-import java.util.function.Function
 
 /** 数据提供器的类型键，同时负责在收集数据生成任务时创建提供器。 */
 fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
@@ -92,10 +89,10 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		val LOOT = registerServerData("loot", ::RegistrateLootTableProvider)
 
 		@JvmField
-		val BLOCK_TAGS = registerIntrinsicTag("tags/block", "blocks", Registries.BLOCK, BuiltInRegistries.BLOCK)
+		val BLOCK_TAGS = registerTag("tags/block", "blocks", Registries.BLOCK)
 
 		@JvmField
-		val ENCHANTMENT_TAGS = registerDynamicTag("tags/enchantment", "enchantments", Registries.ENCHANTMENT)
+		val ENCHANTMENT_TAGS = registerTag("tags/enchantment", "enchantments", Registries.ENCHANTMENT)
 
 		@JvmField
 		val ITEM_TAGS = registerTag<Item, RegistrateItemTagsProvider>(
@@ -113,10 +110,10 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		}
 
 		@JvmField
-		val FLUID_TAGS = registerIntrinsicTag("tags/fluid", "fluids", Registries.FLUID, BuiltInRegistries.FLUID)
+		val FLUID_TAGS = registerTag("tags/fluid", "fluids", Registries.FLUID)
 
 		@JvmField
-		val ENTITY_TAGS = registerIntrinsicTag("tags/entity", "entity_types", Registries.ENTITY_TYPE, BuiltInRegistries.ENTITY_TYPE)
+		val ENTITY_TAGS = registerTag("tags/entity", "entity_types", Registries.ENTITY_TYPE)
 
 		@JvmField
 		val GENERIC_SERVER = registerProvider(
@@ -189,19 +186,10 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 			return if (existing == null) registerProvider(name, type) else existing as ProviderType<R>
 		}
 
-		/** 为可直接取得注册对象的注册表登记标签提供器。对象未注册时生成失败。 */
+		/** 为内置或动态注册表登记按注册表键追加条目的标签提供器。已有提供器时复用其类型键。 */
 		@JvmStatic
-		fun <T : Any> registerIntrinsicTag(providerName: String, typeName: String, registryKey: ResourceKey<out Registry<T>>, registry: Registry<T>): ProviderType<IntrinsicTags<T>> {
-			val key = Function<T, ResourceKey<T>> { value ->
-				registry.getResourceKey(value).orElseThrow { IllegalStateException("Cannot generate tags for unregistered $typeName entry: $value") }
-			}
-			return registerTag(providerName, registryKey) { IntrinsicTags(it.parent, it.type, typeName, it.output, registryKey, it.provider, key) }
-		}
-
-		/** 为按注册表键引用条目的动态注册表登记标签提供器。 */
-		@JvmStatic
-		fun <T : Any> registerDynamicTag(providerName: String, typeName: String, registry: ResourceKey<Registry<T>>): ProviderType<KeyTags<T>> =
-			registerTag(providerName, registry) { KeyTags(it.parent, it.type, typeName, it.output, registry, it.provider) }
+		fun <T : Any> registerTag(providerName: String, typeName: String, registryKey: ResourceKey<out Registry<T>>): ProviderType<KeyTags<T>> =
+			registerTag(providerName, registryKey) { KeyTags(it.parent, it.type, typeName, it.output, registryKey, it.provider) }
 
 		/** 组合所属模组、输出位置、已有依赖及查询，创建指定类型的数据提供器。 */
 		@JvmStatic
