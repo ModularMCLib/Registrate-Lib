@@ -35,7 +35,7 @@ import java.util.regex.Pattern
 
 /** 收集所属模组的语言声明，交由本地化解析流程按各语言和命名空间写文件。 */
 open class RegistrateLangProvider(private val owner: AbstractRegistrate<*>, private val packOutput: PackOutput) :
-	LanguageProvider(packOutput, owner.modid, "en_us"),
+	LanguageProvider(packOutput, "en_us"),
 	RegistrateProvider {
 	private class Operation(val key: String, val value: String)
 

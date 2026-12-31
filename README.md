@@ -17,16 +17,19 @@
 
 | 分支 / Branch | Minecraft | NeoForge | Java | CI | 最新 Maven / Latest Maven | 下载 / Download |
 | --- | --- | --- | --- | --- | --- | --- |
+| [`26.4`](https://github.com/ModularMCLib/Registrate-Lib/tree/26.4) | `26.4.1` | `26.4.1.8-beta` | `25` | PR | — | — |
+| [`26.3`](https://github.com/ModularMCLib/Registrate-Lib/tree/26.3) | `26.3` | `26.3.0.119` | `25` | [![CI (26.3)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=26.3&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A26.3) | — | — |
+| [`26.2`](https://github.com/ModularMCLib/Registrate-Lib/tree/26.2) | `26.2` | `26.2.0.95` | `25` | [![CI (26.2)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=26.2&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A26.2) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fnexus.jsdu.cn%2Fsnapshots%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-26.2%2Fmaven-metadata.xml&style=flat-square)](https://nexus.jsdu.cn/snapshots/com/modularmc/registrate/registratelib-26.2/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-26.2) |
 | [`26.1`](https://github.com/ModularMCLib/Registrate-Lib/tree/26.1) | `26.1.2` | `26.1.2.126` | `25` | [![CI (26.1)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=26.1&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A26.1) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fnexus.jsdu.cn%2Fsnapshots%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-26.1.2%2Fmaven-metadata.xml&style=flat-square)](https://nexus.jsdu.cn/snapshots/com/modularmc/registrate/registratelib-26.1.2/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-26.1) |
 | [`1.21`](https://github.com/ModularMCLib/Registrate-Lib/tree/1.21) | `1.21.1` | `21.1.265` | `21` | [![CI (1.21)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=1.21&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A1.21) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fnexus.jsdu.cn%2Fsnapshots%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-1.21.1%2Fmaven-metadata.xml&style=flat-square)](https://nexus.jsdu.cn/snapshots/com/modularmc/registrate/registratelib-1.21.1/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-1.21) |
 
-Maven 徽章链接到各分支的发布元数据。26.1 和 1.21 分支的正式版和开发快照都发布到同一个 [JSDU 仓库](https://nexus.jsdu.cn/snapshots/)。开发快照的版本号以 `-SNAPSHOT` 结尾。
+正式版和开发快照共用 [JSDU 仓库](https://nexus.jsdu.cn/snapshots/)。开发快照的版本号以 `-SNAPSHOT` 结尾。26.4 和 26.3 首次发布前，请从对应分支构建。升级时请阅读 [26.4 迁移说明](docs/localization.md#从-263-迁移到-264)。
 
-The Maven badges link to each branch’s publication metadata. The 26.1 and 1.21 branches publish both releases and development snapshots to the same [JSDU repository](https://nexus.jsdu.cn/snapshots/). Snapshot versions end in `-SNAPSHOT`.
+Releases and development snapshots share the [JSDU repository](https://nexus.jsdu.cn/snapshots/). Snapshot versions end in `-SNAPSHOT`. Build 26.4 and 26.3 from their respective source branches until their first publication.
 
-本仓库是 ModularMCLib 维护的 Registrate 分支，包命名空间为 `com.modularmc.registrate`。
+本仓库是 ModularMCLib 维护的 [Registrate](https://github.com/tterrag1098/Registrate) 分支，包命名空间为 `com.modularmc.registrate`。
 
-This is the ModularMCLib fork of Registrate, using the `com.modularmc.registrate` package namespace.
+This is the ModularMCLib fork of [Registrate](https://github.com/tterrag1098/Registrate), using the `com.modularmc.registrate` package namespace.
 
 ---
 
@@ -114,17 +117,20 @@ public class MyBlock extends Block {
 then register it like so:
 
 ```java
-public static final RegistryEntry<MyBlock> MY_BLOCK = REGISTRATE.block("my_block", MyBlock::new).register();
+public static final BlockEntry<MyBlock> MY_BLOCK = REGISTRATE.block("my_block", MyBlock::new)
+        .simpleItem()
+        .register();
 ```
 
-Registrate 会创建一个方块，并生成默认的简单方块状态、模型、战利品表和语言条目。所有这些方面都可以轻松配置为自定义数据。例如：  
-Registrate will create a block, with a default simple blockstate, model, loot table, and lang entry. However, all of these facets can be configured easily to use whatever custom data you may want. Example:
+默认战利品表会让方块掉落自身，`.simpleItem()` 为此注册对应的方块物品。没有物品形式的方块需要自定义掉落规则。下面的楼梯示例还配置了模型、标签和名称。
+
+The default loot table drops the block itself. Use `.simpleItem()` to register its block item, or configure custom loot for a block without an item. The stairs example also sets the model, tag, and name.
 
 ```java
 public static final BlockEntry<MyStairsBlock> MY_STAIRS = REGISTRATE.block("my_stairs", MyStairsBlock::new)
             .simpleItem()
             .tag(BlockTags.STAIRS)
-            .blockstate(() -> (ctx, prov) -> prov.stairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
+            .blockstate(() -> (ctx, prov) -> prov.generateStairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
             .lang("Special Stairs")
             .register();
 ```
@@ -143,9 +149,9 @@ To get an overview of the different APIs and methods, check out the Javadocs (TB
 
 ## 项目设置 / Project Setup
 
-在 Minecraft 26.1.2 项目中添加 JSDU 仓库和 RegistrateLib 依赖。
+首次发布后，在 Minecraft 26.4.1 项目中添加 JSDU 仓库和 RegistrateLib 依赖。
 
-Add the JSDU repository and RegistrateLib dependency to your Minecraft 26.1.2 project.
+After the first publication, add the JSDU repository and RegistrateLib dependency to your Minecraft 26.4.1 project.
 
 ```groovy
 repositories {
@@ -160,9 +166,9 @@ dependencies {
 }
 ```
 
-将 `minecraft_version` 设为 `26.1.2`，`registratelib_version` 设为所需的正式版或快照版本。RegistrateLib 已传递引入 MMCLUtils。直接使用 MMCLUtils 的项目也可以显式声明依赖。
+将 `minecraft_version` 设为 `26.4.1`，`registratelib_version` 设为所需的正式版或快照版本。RegistrateLib 已传递引入 MMCLUtils。直接使用 MMCLUtils 的项目也可以显式声明依赖。
 
-Set `minecraft_version` to `26.1.2` and `registratelib_version` to the release or snapshot you want. RegistrateLib includes MMCLUtils as a transitive dependency. Projects that use MMCLUtils directly can also declare it explicitly.
+Set `minecraft_version` to `26.4.1` and `registratelib_version` to the release or snapshot you want. RegistrateLib includes MMCLUtils as a transitive dependency. Projects that use MMCLUtils directly can also declare it explicitly.
 
 ```groovy
 dependencies {

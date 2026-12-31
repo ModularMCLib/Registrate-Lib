@@ -2,7 +2,6 @@ package com.modularmc.registratetest.mod
 
 import com.modularmc.registrate.Registrate
 import com.modularmc.registrate.util.nullness.NonNullBiConsumer
-import com.modularmc.registrate.util.nullness.NonNullSupplier
 
 import net.minecraft.client.data.models.model.ModelTemplates
 import net.minecraft.client.data.models.model.TextureMapping
@@ -12,7 +11,7 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockState
-import net.neoforged.neoforge.fluids.FluidType
+import net.neoforged.neoforge.fluids.BaseFlowingFluid
 
 /** 示例模组的 Kotlin 注册用法，复用模组已有的 Registrate 实例。 */
 class KotlinRegistrations(registrate: Registrate) {
@@ -34,7 +33,7 @@ class KotlinRegistrations(registrate: Registrate) {
 		.validBlock { Blocks.DIRT }
 		.register()
 
-	val supplierFluid = registrate.fluid("test_supplier_fluid", NonNullSupplier { FluidType(FluidType.Properties.create()) })
+	val supplierFluid = registrate.fluid("test_supplier_fluid", ::BaseFlowingFluid)
 		.noBlock()
 		.noBucket()
 		.register()

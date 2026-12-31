@@ -9,9 +9,10 @@ import com.modularmc.registrate.util.entry.BlockEntityEntry
 import com.modularmc.registrate.util.nullness.NonNullFunction
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 
+import net.minecraft.client.core.registries.ClientRegistries
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.world.level.block.Block
@@ -19,7 +20,6 @@ import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockState
 import net.neoforged.api.distmarker.Dist
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent
 import net.neoforged.neoforge.registries.DeferredHolder
 
@@ -59,8 +59,7 @@ open class BlockEntityBuilder<T : BlockEntity, P : Any> protected constructor(
 	}
 
 	private val validBlocks = ObjectOpenHashSet<NonNullSupplier<out Block>>()
-	private var renderer: NonNullSupplier<NonNullFunction<BlockEntityRendererProvider.Context, BlockEntityRenderer<in T, *>>>? =
-		null
+	private var renderer: NonNullSupplier<NonNullFunction<BlockEntityRendererProvider.Context, BlockEntityRenderer<in T, *>>>? = null
 
 	/**
 	 * 添加一个可承载此方块实体的方块。
@@ -92,22 +91,12 @@ open class BlockEntityBuilder<T : BlockEntity, P : Any> protected constructor(
 	 * @return 当前构建器
 	 */
 	open fun renderer(renderer: NonNullSupplier<NonNullFunction<BlockEntityRendererProvider.Context, BlockEntityRenderer<in T, *>>>): BlockEntityBuilder<T, P> {
-		if (this.renderer == null) { // 首次设置时绑定渲染事件，后续设置由该监听器读取。
-			unsafeRunWhenOn(Dist.CLIENT) { Runnable { this.registerRenderer() } }
-		}
 		this.renderer = renderer
 		return this
 	}
 
-	protected open fun registerRenderer() {
-		addModListener(
-			owner,
-			FMLClientSetupEvent::class.java,
-			Consumer {
-				val provider = renderer!!.get()
-				BlockEntityRenderers.register(entry) { provider.apply(it) }
-			},
-		)
+	private fun <E : BlockEntity, S : BlockEntityRenderState> registerRenderer(provider: BlockEntityRendererProvider<E, S>) {
+		owner.simple(name, ClientRegistries.BLOCK_ENTITY_RENDERER) { provider }
 	}
 
 	/**
@@ -138,7 +127,13 @@ open class BlockEntityBuilder<T : BlockEntity, P : Any> protected constructor(
 	override fun createEntryWrapper(delegate: DeferredHolder<BlockEntityType<*>, BlockEntityType<T>>) = BlockEntityEntry(owner, delegate)
 
 	/** 提交方块实体类型注册，返回用于创建或查询实例的类型引用。 */
-	override fun register(): BlockEntityEntry<T> = super.register() as BlockEntityEntry<T>
+	override fun register(): BlockEntityEntry<T> {
+		val result = super.register() as BlockEntityEntry<T>
+		renderer?.let { factory ->
+			unsafeRunWhenOn(Dist.CLIENT) { Runnable { registerRenderer { factory.get().apply(it) } } }
+		}
+		return result
+	}
 
 	companion object {
 		/**

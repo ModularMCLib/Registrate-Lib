@@ -1,4 +1,4 @@
-# 26.1 本地化与迁移
+# 26.4 本地化与迁移
 
 ## 配置源语言
 
@@ -194,9 +194,39 @@ annotation class VariantFrFR(val id: String, val value: String)
 ## 注册兼容性
 
 - `RegistryEntry.metadata()` 提供条目的本地化声明和 DataGen 回调视图。读取本地化声明所引用的原生 Key 时，目标 Holder 需要已绑定。
-- 已有样例沿用原注册 ID 和原生翻译 Key。BlockItem 复用方块名称时，复用同一个 Key。
+- BlockItem 复用方块名称时，使用同一个翻译 Key。流体的 ID 和翻译键变更见下方迁移说明。
 - 混合源码项目可在 Java 的 `@Mod` 入口创建 `Registrate` 并把它传给 Kotlin 注册类。测试模组用同一实例注册 `testmod:magic_item_model`，GameTest 从 Java 入口的实例查找该方块，并核对 BlockItem 的 `block.testmod.magic_item_model`。
 - 同一个 Registrate 实例内，同一注册表的重复 ID 会在提交时失败。不同注册表可以使用相同的名称。
+
+## 从 26.3 迁移到 26.4
+
+使用 Java 25 和 Minecraft 26.4.1 重新编译下游模组。首次发布后，将依赖改为 `registratelib-26.4.1`，直接引用 MMCLUtils 时使用 `mmclutils-26.4.1`。语言注解、枚举翻译键和链式本地化调用保持不变。
+
+- 流体只注册一次。原来引用 `modid:flowing_oil` 的标签和数据包改用 `modid:oil`，删除重复项。源状态使用 `entry.getSource()`，流动状态使用 `entry.get().getFlowing(level)`。将旧的 `fluid_type.modid.oil` 语言键迁移到 `fluid.modid.oil`，保留已有的 `block.*` 和 `item.*` 键。重新生成资源，升级旧存档前先用副本验证，库不自动重映射旧流体 ID。
+- `fluid(name, still, flow)` 默认创建 `BaseFlowingFluid`。移除 `FluidType::new` 和独立的源流体工厂。将属性配置合并到 `.properties(...)`，亮度使用 `lightEmission(...)`。自定义工厂接收 `Fluid.Properties` 和可空的液体方块供应器。客户端扩展改用 `IClientFluidExtensions`。参见 [FluidBuilder](builders.md#fluidbuilder) 和 [FluidEntry](entries.md#fluidentry--流体条目--fluid-entry)。
+- 原有的 `.renderer(() -> MyRenderer::new)` 写法不变。实体渲染器、方块实体渲染器和菜单界面分别进入同名的客户端注册表，移除自行重复登记的旧回调。显式引用界面工厂类型时改用 `MenuScreens.ScreenConstructor`。菜单附加数据仍通过 `MenuEntry.open` 写入，未传数据时工厂收到的缓冲区为 `null`。
+- 通用提供器改用 `context.registries()` 查询全部数据包注册表。`ProviderType.create` 只接收一组查询。直接构造 `RegistrateDataProvider` 时传入所属实例、当前事件和 `event.addProvider` 提供的 `PackOutput`。通常由 Registrate 自动完成绑定。纹饰锻造配方使用模板物品键，战利品校验区分警告与错误。参见[数据提供者](providers.md)。
+
+## 从 26.2 迁移到 26.3
+
+把依赖切换到 `registratelib-26.3`，直接引用 MMCLUtils 的项目同步改用 `mmclutils-26.3`，使用 Java 25 重新编译。语言注解、枚举翻译键和链式本地化调用保持不变。
+
+- 手动添加标签或设置创造模式标签页时，用 `entry.key()` 取得非空的注册键。
+- 物品组件可直接使用 `cookingFuel(key)` 和 `compostable(key)`。继续使用 `burnTime(ticks)` 或自定义堆肥概率时，重新运行 DataGen 并打包生成的 `context_int_provider` 数据，移除旧版燃料和堆肥数据映射。农民村民的堆肥权限可[单独设置](advanced.md#物品组件与数据映射--item-components-and-data-maps)。
+- `makeDatapackRegistry` 创建世界注册表，`makeReloadableRegistry` 创建服务端可重载注册表。将 `RegistrateDatapackProvider` 和 `getDatapackRegistryProviders()` 的调用迁至 `ProviderType.DYNAMIC` 回调，通过 `entries.add(...)` 登记条目或维度。`DataProviderInitializer.add` 接收 `SingleRegistryBootstrap`。
+- `DYNAMIC`、`RECIPE`、`ADVANCEMENT` 和 `LOOT` 在 `GatherDataRegistryEntriesEvent` 收集，使用回调参数执行查询。移除对 `RECIPE_RUNNER` 的依赖。通用提供器的工厂参数由 `GeneratorData` 改为 `ProviderType.Context`，通过 `worldLookupProvider()` 和 `reloadableLookupProvider()` 分别取得两层查询。自行调用 `ProviderType.create` 时需传入两组查询。
+- 配方仍可调用 `.save(prov)`，带条件的配方及解锁进度共用加载条件。独立进度使用 `.save(adv, id, conditions...)` 或 `holder.register(adv, conditions...)`。根进度改用 `rootDisplay`，背景标识省略 `textures/` 和 `.png`。详见[数据提供者](providers.md)。
+- 自定义 `LootType.register` 工厂接收 `LootTableSubProvider.Context`、所属 `AbstractRegistrate` 和生成回调。通过 `lookup(Registries.ENCHANTMENT)` 等方法查找条目，整型数量用 `ContextIntProviders`，浮点倍率用 `ContextFloatProviders`。普通子提供器实现 `LootTableSubProvider.run()`。需要额外校验时实现 `RegistrateLootTables`，`validate` 收到包含原版和各模组条目的只读查询。
+
+## 从 26.1 迁移到 26.2
+
+语言注解、枚举翻译键和链式本地化调用保持不变。把依赖切换到 `registratelib-26.2`，使用 Java 25 重新编译。直接依赖 MMCLUtils 的项目也要改用 `mmclutils-26.2`。
+
+- 构建器仍使用 `.tag(...)`。手动生成标签时，把 `provider.tag(tag).add(entry.get())` 改为 `provider.tag(tag).add(entry.getKey())`，并确保条目和标签属于同一个注册表。
+- 需要调用 `tag(...)` 的回调可以让编译器推导类型。显式引用 `RegistrateTagsProvider.Key`、`Intrinsic` 或 `IntrinsicTags` 时，改用 `RegistrateTagsProvider.KeyTags<T>`。物品标签仍使用 `RegistrateItemTagsProvider`，可继续调用 `copy(...)`。
+- 自定义标签提供者的 `registerIntrinsicTag` 和 `registerDynamicTag` 统一为 `ProviderType.registerTag(providerName, typeName, registryKey)`，不再传入注册表实例。详见[数据提供者](providers.md)。
+- 进度条件的 `Criterion`、`EnterBlockTrigger` 和 `InventoryChangeTrigger` 移至 `net.minecraft.advancements.triggers`。`ItemPredicate` 和 `MinMaxBounds` 移至 `net.minecraft.advancements.predicates`。
+- 自定义维度的 `infiniburn` 参数需要 `HolderSet<Block>`。示例通过 `context.lookup(Registries.BLOCK).getOrThrow(BlockTags.INFINIBURN_OVERWORLD)` 取得集合。原版方块实体类型常量改从 `BlockEntityTypes` 读取。
 
 ## 从 1.21.1 迁移到 26.1
 

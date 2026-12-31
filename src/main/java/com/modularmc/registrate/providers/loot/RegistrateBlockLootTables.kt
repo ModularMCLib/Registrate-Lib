@@ -5,9 +5,12 @@ package com.modularmc.registrate.providers.loot
 
 import com.modularmc.registrate.AbstractRegistrate
 
-import net.minecraft.core.HolderLookup
+import net.minecraft.core.Holder
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.registries.Registries
 import net.minecraft.data.loot.BlockLootSubProvider
+import net.minecraft.data.loot.LootTableSubProvider
+import net.minecraft.data.worldgen.BootstrapContextAccess
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.flag.FeatureFlags
 import net.minecraft.world.item.Item
@@ -18,19 +21,15 @@ import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer
 import net.minecraft.world.level.storage.loot.functions.FunctionUserBuilder
 import net.minecraft.world.level.storage.loot.predicates.ConditionUserBuilder
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition
-import net.minecraft.world.level.storage.loot.providers.number.NumberProvider
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider
 
 import java.util.function.Consumer
 import javax.annotation.processing.Generated
 
 /** 生成所属模组的方块掉落表，使用当前数据生成轮次的注册表查询。 */
-open class RegistrateBlockLootTables(provider: HolderLookup.Provider, private val parent: AbstractRegistrate<*>, private val callback: Consumer<RegistrateBlockLootTables>) :
-	BlockLootSubProvider(mutableSetOf<Item>(), FeatureFlags.REGISTRY.allFlags(), provider),
-	RegistrateLootTables {
-	private val itemLookup = registries.lookupOrThrow(Registries.ITEM)
-	private val blockLookup = registries.lookupOrThrow(Registries.BLOCK)
-	private val entityLookup = registries.lookupOrThrow(Registries.ENTITY_TYPE)
-
+open class RegistrateBlockLootTables(output: LootTableSubProvider.Context, private val parent: AbstractRegistrate<*>, private val callback: Consumer<RegistrateBlockLootTables>) :
+	BlockLootSubProvider(mutableSetOf<Item>(), FeatureFlags.REGISTRY.allFlags(), output),
+	BootstrapContextAccess by output {
 	/** 执行本轮方块掉落表的生成回调。 */
 	override fun generate() {
 		callback.accept(this)
@@ -39,17 +38,14 @@ open class RegistrateBlockLootTables(provider: HolderLookup.Provider, private va
 	/** 返回所属模组提交且已注册的方块，供原版掉落表收集流程遍历。 */
 	override fun getKnownBlocks(): Iterable<Block> = parent.getAll<Block, Block>(Registries.BLOCK).map { it.get() }
 
-	/** 返回方块掉落表生成时使用的注册表查询集合。 */
-	fun getRegistries(): HolderLookup.Provider = registries
-
 	/** 返回方块掉落表使用的物品注册表查询。 */
-	fun itemLookup(): HolderLookup<Item> = itemLookup
+	fun itemLookup(): HolderGetter<Item> = items
 
 	/** 返回方块掉落表使用的方块注册表查询。 */
-	fun blockLookup(): HolderLookup<Block> = blockLookup
+	fun blockLookup(): HolderGetter<Block> = blocks
 
 	/** 返回方块掉落表使用的实体类型注册表查询。 */
-	fun entityLookup(): HolderLookup<EntityType<*>> = entityLookup
+	fun entityLookup(): HolderGetter<EntityType<*>> = lookup(Registries.ENTITY_TYPE)
 
 	// @formatter:off
 	// GENERATED OVERRIDE START
@@ -80,11 +76,12 @@ open class RegistrateBlockLootTables(provider: HolderLookup.Provider, private va
 
 	/** Generated override to expose protected method: [BlockLootSubProvider.createSingleItemTable]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateBlockLootTables"], date = "Tue, 28 Apr 2026 01:43:43 GMT")
-	public override fun createSingleItemTable(item: ItemLike, count: NumberProvider): LootTable.Builder = super.createSingleItemTable(item, count)
+	public override fun createSingleItemTable(item: ItemLike, count: Holder<ContextIntProvider>): LootTable.Builder = super.createSingleItemTable(item, count)
 
 	/** Generated override to expose protected method: [BlockLootSubProvider.createSingleItemTableWithSilkTouch]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateBlockLootTables"], date = "Tue, 28 Apr 2026 01:43:43 GMT")
-	public override fun createSingleItemTableWithSilkTouch(block: Block, item: ItemLike, count: NumberProvider): LootTable.Builder = super.createSingleItemTableWithSilkTouch(block, item, count)
+	public override fun createSingleItemTableWithSilkTouch(block: Block, item: ItemLike, count: Holder<ContextIntProvider>): LootTable.Builder =
+		super.createSingleItemTableWithSilkTouch(block, item, count)
 
 	/** Generated override to expose protected method: [BlockLootSubProvider.createSilkTouchOnlyTable]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateBlockLootTables"], date = "Tue, 28 Apr 2026 01:43:43 GMT")
@@ -148,7 +145,7 @@ open class RegistrateBlockLootTables(provider: HolderLookup.Provider, private va
 
 	/** Generated override to expose protected method: [BlockLootSubProvider.createMultifaceBlockDrops]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateBlockLootTables"], date = "Tue, 28 Apr 2026 01:43:43 GMT")
-	public override fun createMultifaceBlockDrops(block: Block, builder: LootItemCondition.Builder): LootTable.Builder = super.createMultifaceBlockDrops(block, builder)
+	public override fun createMultifaceBlockDrops(block: Block, condition: Holder<LootItemCondition>): LootTable.Builder = super.createMultifaceBlockDrops(block, condition)
 
 	/** Generated override to expose protected method: [BlockLootSubProvider.createLeavesDrops]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateBlockLootTables"], date = "Tue, 28 Apr 2026 01:43:43 GMT")

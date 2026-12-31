@@ -23,14 +23,22 @@ public static final RegistryEntry<MyCustomEntry, MyCustomEntry> MY_CUSTOM =
 ### 数据包注册表 / Datapack Registry
 
 ```java
-// 创建数据包注册表（仅服务端同步）/ Datapack registry (server-side sync only)
+// 创建仅服务端使用的世界注册表 / Server-only world registry
 public static final ResourceKey<Registry<MyEntry>> MY_REGISTRY =
     REGISTRATE.makeDatapackRegistry("my_registry", MyEntry.CODEC);
 
-// 创建数据包注册表（带网络同步）/ Datapack registry (with network sync)
-public static final ResourceKey<Registry<MyEntry>> MY_REGISTRY =
-    REGISTRATE.makeDatapackRegistry("my_registry", MyEntry.CODEC, MyEntry.NETWORK_CODEC);
+// 创建同步到客户端的世界注册表 / World registry synced to clients
+public static final ResourceKey<Registry<MyEntry>> SYNCED_REGISTRY =
+    REGISTRATE.makeDatapackRegistry("synced_registry", MyEntry.CODEC, MyEntry.NETWORK_CODEC);
+
+// 服务端启动和 /reload 时加载 / Loaded on server startup and on /reload
+public static final ResourceKey<Registry<MyEntry>> RULES =
+    REGISTRATE.makeReloadableRegistry("rules", MyEntry.CODEC);
 ```
+
+使用 `ProviderType.DYNAMIC` 的 `entries.add(...)` 登记条目。可重载注册表可以查询世界注册表，世界注册表在可重载注册表之前构建。
+
+Register entries with `entries.add(...)` in a `ProviderType.DYNAMIC` callback. Reloadable registries can look up world entries because NeoForge builds the world layer first.
 
 ---
 
@@ -123,8 +131,8 @@ public static final RegistryEntry<CreativeModeTab, CreativeModeTab> MY_TAB =
 
 ```java
 REGISTRATE.item("my_item", Item::new)
-    .tab(MY_TAB.getKey())                       // 简单添加 / Simple add
-    .tab(MY_TAB.getKey(), (ctx, modifier) ->    // 上下文感知添加 / Context-aware
+    .tab(MY_TAB.key())                          // 简单添加 / Simple add
+    .tab(MY_TAB.key(), (ctx, modifier) ->       // 上下文感知添加 / Context-aware
         modifier.accept(ctx))
     .removeTab(CreativeModeTabs.BUILDING_BLOCKS) // 从标签页移除 / Remove from tab
     .register();
@@ -140,21 +148,26 @@ REGISTRATE.modifyCreativeModeTab(CreativeModeTabs.INGREDIENTS, modifier -> {
 
 ---
 
-## 数据映射 / Data Maps
+## 物品组件与数据映射 / Item Components and Data Maps
+
+物品组件控制燃烧和堆肥。农民村民能否使用该物品堆肥由 NeoForge 的 `VILLAGER_COMPOSTABLES` 数据映射单独控制。
+
+Item components control fuel and composting. The NeoForge `VILLAGER_COMPOSTABLES` data map separately allows farmer villagers to compost the item.
 
 ```java
-REGISTRATE.block("my_block", MyBlock::new)
-    .dataMap(DataMapTypes.FUEL, 300)  // 设置燃料值 / Set fuel value
-    .register();
+import net.neoforged.neoforge.registries.datamaps.builtin.NeoForgeDataMaps;
+import net.neoforged.neoforge.registries.datamaps.builtin.VillagerCompostable;
 
-// 带上下文的工厂 / Context-aware factory
-REGISTRATE.block("my_block", MyBlock::new)
-    .dataMap(DataMapTypes.FUEL, ctx -> {
-        // 根据上下文计算值 / Compute value from context
-        return ctx.getEntry().is(Blocks.DIAMOND) ? 3200 : 0;
-    })
+REGISTRATE.item("dry_leaves", Item::new)
+    .burnTime(300)
+    .compostable(0.4f)
+    .dataMap(NeoForgeDataMaps.VILLAGER_COMPOSTABLES, new VillagerCompostable(true))
     .register();
 ```
+
+运行 DataGen 并打包生成的 `data/` 目录。此例会生成燃料时长、堆肥概率和村民堆肥权限三份数据。
+
+Run DataGen and package the generated `data/` directory. This example generates separate files for fuel duration, composting chance and villager access.
 
 ---
 
@@ -181,18 +194,17 @@ REGISTRATE.block("my_block", MyBlock::new)
 ## DataIngredient —— 数据驱动的配方便利工具 / Data-Driven Recipe Ingredient
 
 ```java
-// 从物品条目创建 / From item entries
-DataIngredient.items(MY_ITEM);
-DataIngredient.items(MY_BLOCK, MY_OTHER_ITEM);
+REGISTRATE.addDataGenerator(ProviderType.RECIPE, recipes -> {
+    // 在配方回调中解析物品和标签 / Resolve items and tags in the recipe callback
+    var input = DataIngredient.items(MY_ITEM.get());
+    var planks = DataIngredient.tag(recipes.itemLookup().getOrThrow(ItemTags.PLANKS));
 
-// 从标签创建 / From tags
-DataIngredient.tag(ItemTags.PLANKS);
-
-// 结合 Ingredient / Combine with Ingredient
-DataIngredient.ingredient(Ingredient.of(...), Items.DIAMOND);
-
-// 获取进度条件 / Get criterion for advancement unlock
-DataIngredient.items(MY_ITEM).getCriterion(recipeProvider);
+    recipes.shapeless(RecipeCategory.MISC, MY_OTHER_ITEM.get())
+            .requires(input.toVanilla())
+            .requires(planks.toVanilla())
+            .unlockedBy("has_input", input.getCriterion(recipes))
+            .save(recipes);
+});
 ```
 
 ---
@@ -256,9 +268,12 @@ REGISTRATE.item("my_item", Item::new)
 ### 流体客户端扩展 / Fluid Client Extensions
 
 ```java
-REGISTRATE.fluid("my_fluid", still, flow, FluidType::new)
-    .clientExtension(() -> () -> new IClientFluidTypeExtensions() {
-        // 自定义流体客户端行为 / Custom fluid client behavior
+REGISTRATE.fluid("my_fluid", still, flow)
+    .clientExtension(() -> () -> new IClientFluidExtensions() {
+        @Override
+        public Identifier getRenderOverlayTexture(Minecraft minecraft) {
+            return Identifier.withDefaultNamespace("textures/misc/underwater.png");
+        }
     })
     .register();
 ```

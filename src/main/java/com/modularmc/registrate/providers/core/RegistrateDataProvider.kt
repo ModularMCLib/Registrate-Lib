@@ -7,10 +7,10 @@ import com.modularmc.registrate.localization.resolution.TranslationRegistry
 import com.modularmc.registrate.providers.RegistrateLangProvider
 import com.modularmc.registrate.providers.RegistrateTagsProvider
 
-import net.minecraft.core.HolderLookup
 import net.minecraft.core.Registry
 import net.minecraft.data.CachedOutput
 import net.minecraft.data.DataProvider
+import net.minecraft.data.PackOutput
 import net.minecraft.resources.ResourceKey
 import net.neoforged.fml.LogicalSide
 import net.neoforged.neoforge.data.event.GatherDataEvent
@@ -25,15 +25,16 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 
 /** 按收集事件的逻辑侧和依赖顺序组织模组的数据提供器，向下游提供器传递正确的注册表查询。 */
-open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, private val mod: String, event: GatherDataEvent) : DataProvider {
-	private val output = event.generator.packOutput
-	private val registriesLookup: CompletableFuture<HolderLookup.Provider> = event.lookupProvider
+open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, event: GatherDataEvent, output: PackOutput) : DataProvider {
+	internal val modId = parent.modid
+	private val output = output.withModId(modId)
+	private val registries = event.registries()
 	private val subProviders = Object2ObjectLinkedOpenHashMap<ProviderType<*>, RegistrateProvider>()
 	private val prerequisites = Object2ObjectOpenHashMap<ProviderType<*>, ProviderType<*>>()
 	private val subGenerators = ConcurrentHashMap<GeneratorType<*>, Any>()
 
 	init {
-		LOGGER.debug(DebugMarkers.DATA, RegistrateLogger.modMessage("Collecting datagen providers"), mod)
+		LOGGER.debug(DebugMarkers.DATA, RegistrateLogger.modMessage("Collecting datagen providers"), modId)
 		val sortedProviders = parent.dataGenInitializer.getSortedProviders()
 		val known = Object2ObjectOpenHashMap<ProviderType<*>, RegistrateProvider>(sortedProviders.size)
 		val includeClient = event is GatherDataEvent.Client
@@ -41,8 +42,8 @@ open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, pri
 			if (type in CLIENT_TYPES && !includeClient) continue
 
 			val dependency = known[prerequisite] as? RegistrateLookupFillerProvider
-			val lookup = dependency?.getFilledProvider() ?: registriesLookup
-			val provider = ProviderType.create(type, parent, known, output, lookup)
+			val lookup = dependency?.getFilledProvider() ?: registries
+			val provider = ProviderType.create(type, parent, known, this.output, lookup)
 			check(provider !is RegistrateTagsProvider<*> || TAG_TYPES[provider.registry()] === type) {
 				"Tag providers must be registered through ProviderType::registerTag"
 			}
@@ -50,24 +51,20 @@ open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, pri
 			val enabled = provider.getSide() == LogicalSide.SERVER || includeClient
 			if (enabled) {
 				if (prerequisite != null) {
-					check(subProviders.containsKey(prerequisite)) { "[$mod] Provider $id requires disabled provider ${getTypeName(prerequisite)}" }
+					check(subProviders.containsKey(prerequisite)) { "[$modId] Provider $id requires disabled provider ${getTypeName(prerequisite)}" }
 					prerequisites[type] = prerequisite
 				}
-				LOGGER.debug(DebugMarkers.DATA, RegistrateLogger.modMessage("Added datagen provider {}"), mod, id)
+				LOGGER.debug(DebugMarkers.DATA, RegistrateLogger.modMessage("Added datagen provider {}"), modId, id)
 				subProviders[type] = provider
 			}
 		}
 	}
 
 	/** 用当前模组的提供器独立执行一轮数据生成，并在资源生成后汇总语言文件。 */
-	override fun run(cache: CachedOutput): CompletableFuture<*> = DataGenBatch.run(cache, output, listOf(this))
+	override fun run(cache: CachedOutput): CompletableFuture<*> = runResources(cache).thenCompose { DataGenBatch.writeLanguages(cache, output, listOf(this)) }
 
-	/** 将本实例加入当前收集事件的生成批次，让写入同一输出目录的模组共享语言阶段。 */
-	open fun attach(event: GatherDataEvent) {
-		DataGenBatch.attach(event, this)
-	}
-
-	internal fun runResources(cache: CachedOutput): CompletableFuture<*> = registriesLookup.thenCompose {
+	internal fun runResources(cache: CachedOutput): CompletableFuture<*> = registries.thenCompose { lookup ->
+		parent.dataGenInitializer.lootTables.validate(lookup)
 		val runs = Object2ObjectOpenHashMap<ProviderType<*>, CompletableFuture<*>>(subProviders.size)
 		val iterator = subProviders.object2ObjectEntrySet().fastIterator()
 		while (iterator.hasNext()) {
@@ -82,9 +79,6 @@ open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, pri
 		CompletableFuture.allOf(*runs.values.toTypedArray())
 	}
 
-	internal val modId: String
-		get() = mod
-
 	internal fun hasLanguageProvider(): Boolean = ProviderType.LANG in subProviders
 
 	internal fun localizationExportPath() = parent.localizationExportPath()
@@ -96,7 +90,7 @@ open class RegistrateDataProvider(private val parent: AbstractRegistrate<*>, pri
 	}
 
 	/** 返回带有模组标识的生成任务名称。 */
-	override fun getName(): String = "Registrate Provider for $mod"
+	override fun getName(): String = "Registrate Provider for $modId"
 
 	/** 查询本轮启用的提供器或已构造的子生成器。对应类型未启用或尚未创建时返回空值。 */
 	@Suppress("UNCHECKED_CAST")

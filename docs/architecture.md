@@ -86,5 +86,7 @@ Treat the root package plus `builders` and `util.entry` as the main downstream-f
   Keep public entrypoints small and push complexity into focused layers
 - 对下游模组预期集成的扩展点进行文档化
   Document extension points where downstream mods are expected to integrate
-- 使用 Minecraft 26.1.2 和 NeoForge 的模型、配方与注册 API
-  Use the Minecraft 26.1.2 and NeoForge model, recipe, and registry APIs
+- 实体渲染器、方块实体渲染器和菜单界面在客户端通过 `ClientRegistries` 注册，沿用对应游戏对象的 ID。
+  Entity renderers, block entity renderers and menu screens register through `ClientRegistries` on the client, using the corresponding game object's ID.
+- 从 `GatherDataEvent.addProvider` 接收当前包的 `PackOutput`，通过 `registries()` 查询本轮数据包条目。写入同一目录的模组合并语言输出。
+  Use the `PackOutput` supplied by `GatherDataEvent.addProvider` and the datapack lookup from `registries()`. Mods writing to the same directory share one language output.

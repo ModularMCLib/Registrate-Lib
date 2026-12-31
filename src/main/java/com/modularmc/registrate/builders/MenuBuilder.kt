@@ -3,22 +3,21 @@ package com.modularmc.registrate.builders
 import com.modularmc.registrate.AbstractRegistrate
 import com.modularmc.registrate.builders.base.AbstractBuilder
 import com.modularmc.registrate.builders.base.BuilderCallback
-import com.modularmc.registrate.internal.event.OneTimeEventReceiver.Companion.addModListener
 import com.modularmc.registrate.internal.util.RegistrateDistExecutor.unsafeRunWhenOn
 import com.modularmc.registrate.util.entry.MenuEntry
 import com.modularmc.registrate.util.entry.RegistryEntry
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 
+import net.minecraft.client.core.registries.ClientRegistries
+import net.minecraft.client.gui.screens.MenuScreens.ScreenConstructor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.MenuAccess
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.RegistryFriendlyByteBuf
-import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.MenuType
 import net.neoforged.api.distmarker.Dist
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension
 import net.neoforged.neoforge.registries.DeferredHolder
 
@@ -29,7 +28,7 @@ open class MenuBuilder<T : AbstractContainerMenu, S, P : Any>(
 	name: String,
 	callback: BuilderCallback,
 	private val factory: ForgeMenuFactory<T>,
-	private val screenFactory: NonNullSupplier<ScreenFactory<T, S>>,
+	private val screenFactory: NonNullSupplier<ScreenConstructor<T, S>>,
 ) : AbstractBuilder<MenuType<*>, MenuType<T>, P, MenuBuilder<T, S, P>>(
 	owner,
 	parent,
@@ -62,18 +61,6 @@ open class MenuBuilder<T : AbstractContainerMenu, S, P : Any>(
 		fun create(type: MenuType<T>, windowId: Int, inv: Inventory, buffer: RegistryFriendlyByteBuf?): T
 	}
 
-	/** 在客户端打开菜单时创建对应界面，界面可以通过 [MenuAccess] 访问该菜单。 */
-	fun interface ScreenFactory<M : AbstractContainerMenu, T> where T : Screen, T : MenuAccess<M> {
-		/**
-		 * 为已经创建的菜单实例构造客户端界面。
-		 * @param menu 当前打开的菜单
-		 * @param inv 当前玩家的物品栏
-		 * @param displayName 打开菜单时提供的标题组件
-		 * @return 要显示的界面
-		 */
-		fun create(menu: M, inv: Inventory, displayName: Component): T
-	}
-
 	/** 使用只接收普通菜单参数的工厂构建菜单类型。界面工厂延迟到客户端注册时获取。 */
 	constructor(
 		owner: AbstractRegistrate<*>,
@@ -81,7 +68,7 @@ open class MenuBuilder<T : AbstractContainerMenu, S, P : Any>(
 		name: String,
 		callback: BuilderCallback,
 		factory: MenuFactory<T>,
-		screenFactory: NonNullSupplier<ScreenFactory<T, S>>,
+		screenFactory: NonNullSupplier<ScreenConstructor<T, S>>,
 	) : this(
 		owner,
 		parent,
@@ -91,26 +78,21 @@ open class MenuBuilder<T : AbstractContainerMenu, S, P : Any>(
 		screenFactory,
 	)
 
-	/** 创建菜单类型。客户端还会在界面注册事件中绑定对应的界面工厂。 */
+	/** 创建支持附加打开数据的菜单类型。 */
 	override fun createEntry(): MenuType<T> {
 		val supplier = asSupplier()
-		val menu = IMenuTypeExtension.create<T> { id, inventory, buffer ->
+		return IMenuTypeExtension.create<T> { id, inventory, buffer: RegistryFriendlyByteBuf? ->
 			factory.create(supplier.get(), id, inventory, buffer)
 		}
-		unsafeRunWhenOn(Dist.CLIENT) {
-			Runnable {
-				val screen = screenFactory.get()
-				addModListener(owner, RegisterMenuScreensEvent::class.java) { event ->
-					event.register<T, S>(menu) { container, inventory, title -> screen.create(container, inventory, title) }
-				}
-			}
-		}
-		return menu
 	}
 
 	/** 用菜单专用引用包装延迟绑定的条目。 */
 	override fun createEntryWrapper(delegate: DeferredHolder<MenuType<*>, MenuType<T>>): RegistryEntry<MenuType<*>, MenuType<T>> = MenuEntry(owner, delegate)
 
-	/** 提交菜单类型注册，返回供后续打开菜单使用的引用。 */
-	override fun register(): MenuEntry<T> = super.register() as MenuEntry<T>
+	/** 提交菜单类型，仅在客户端登记相同标识的界面构造器。 */
+	override fun register(): MenuEntry<T> {
+		val result = super.register() as MenuEntry<T>
+		unsafeRunWhenOn(Dist.CLIENT) { Runnable { owner.simple(name, ClientRegistries.MENU_SCREEN, screenFactory) } }
+		return result
+	}
 }

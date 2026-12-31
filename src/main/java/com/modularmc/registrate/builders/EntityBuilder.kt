@@ -19,8 +19,10 @@ import com.modularmc.registrate.util.nullness.NonNullConsumer
 import com.modularmc.registrate.util.nullness.NonNullFunction
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 
+import net.minecraft.client.core.registries.ClientRegistries
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
+import net.minecraft.core.dispenser.DispenseBehaviorIds
 import net.minecraft.core.registries.Registries
 import net.minecraft.tags.TagKey
 import net.minecraft.world.entity.*
@@ -30,7 +32,6 @@ import net.minecraft.world.item.CreativeModeTabs
 import net.minecraft.world.item.SpawnEggItem
 import net.minecraft.world.level.levelgen.Heightmap
 import net.neoforged.api.distmarker.Dist
-import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent
 import net.neoforged.neoforge.registries.DeferredHolder
@@ -63,8 +64,7 @@ open class EntityBuilder<T : Entity, P : Any> protected constructor(
 
 	private var builderCallback = NonNullConsumer.noop<EntityType.Builder<T>>()
 
-	private var renderer: NonNullSupplier<NonNullFunction<EntityRendererProvider.Context, EntityRenderer<in T, *>>>? =
-		null
+	private var renderer: NonNullSupplier<NonNullFunction<EntityRendererProvider.Context, EntityRenderer<in T, *>>>? = null
 
 	private var attributesConfigured = false
 	private var spawnConfigured = false
@@ -81,28 +81,18 @@ open class EntityBuilder<T : Entity, P : Any> protected constructor(
 	}
 
 	/**
-	 * 登记此类型的实体渲染器，供客户端渲染事件调用。
+	 * 为此实体类型指定同名的客户端渲染器提供器。
 	 *
 	 * @param renderer 外层供应器须可在服务端安全创建，内层工厂在客户端接收渲染上下文并创建渲染器
 	 * @return 当前构建器
 	 */
 	open fun renderer(renderer: NonNullSupplier<NonNullFunction<EntityRendererProvider.Context, EntityRenderer<in T, *>>>): EntityBuilder<T, P> {
-		if (this.renderer == null) {
-			unsafeRunWhenOn(Dist.CLIENT) { Runnable { this.registerRenderer() } }
-		}
 		this.renderer = renderer
 		return this
 	}
 
-	protected open fun registerRenderer() {
-		addModListener(
-			owner,
-			RegisterRenderers::class.java,
-			Consumer { event ->
-				val provider = renderer!!.get()
-				event.registerEntityRenderer(entry) { provider.apply(it) }
-			},
-		)
+	private fun <E : Entity> registerRenderer(provider: EntityRendererProvider<E>) {
+		owner.simple(name, ClientRegistries.ENTITY_RENDERER) { provider }
 	}
 
 	/**
@@ -165,7 +155,7 @@ open class EntityBuilder<T : Entity, P : Any> protected constructor(
 	open fun spawnEgg(consumer: NonNullConsumer<ItemBuilder<SpawnEggItem, EntityBuilder<T, P>>> = NonNullConsumer.noop()): EntityBuilder<T, P> {
 		val eggBuilder = owner
 			.item(this, name + "_spawn_egg", ::SpawnEggItem)
-			.properties { it.spawnEgg(entry) }
+			.properties { it.spawns(entry).dispensed(DispenseBehaviorIds.SPAWN_EGG) }
 			.tab(CreativeModeTabs.SPAWN_EGGS)
 		consumer.accept(eggBuilder)
 		return eggBuilder.build()
@@ -221,7 +211,13 @@ open class EntityBuilder<T : Entity, P : Any> protected constructor(
 	override fun createEntryWrapper(delegate: DeferredHolder<EntityType<*>, EntityType<T>>) = EntityEntry(owner, delegate)
 
 	/** 提交实体类型注册，返回供后续生成和查询实体使用的引用。 */
-	override fun register(): EntityEntry<T> = super.register() as EntityEntry<T>
+	override fun register(): EntityEntry<T> {
+		val result = super.register() as EntityEntry<T>
+		renderer?.let { factory ->
+			unsafeRunWhenOn(Dist.CLIENT) { Runnable { registerRenderer { factory.get().apply(it) } } }
+		}
+		return result
+	}
 
 	companion object {
 		/**

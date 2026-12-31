@@ -181,31 +181,32 @@ if (entity != null) {
 ## FluidEntry —— 流体条目 / Fluid Entry
 
 ```java
-public class FluidEntry<T extends BaseFlowingFluid>
+public class FluidEntry<T extends FlowingFluid>
         extends RegistryEntry<Fluid, T>
 ```
 
 ### 方法 / Methods
 
-| 方法 / Method   | 描述 / Description                                                           |
-|---------------|----------------------------------------------------------------------------|
-| `is(Object)`  | 使用 `Fluid.isSame()` 检查流体是否相同 / Check fluid equality using `Fluid.isSame()` |
-| `getSource()` | 获取此流体的源变体 / Get the source variant of this fluid                           |
-| `getType()`   | 获取 `FluidType` / Get the `FluidType`                                       |
-| `getBlock()`  | 获取流体方块（如存在） / Get the fluid block (if present)                             |
-| `getBucket()` | 获取流体桶物品（如存在） / Get the bucket item (if present)                            |
+| 方法 / Method | 描述 / Description |
+| --- | --- |
+| `get()` | 已注册的流体 / The registered fluid |
+| `is(Object)` | 比较流体实例 / Compare fluid identity |
+| `getSource()` | 返回源状态 `FluidState` / Return the source state |
+| `getBlock()` | 返回关联的 `Optional<LiquidBlock>` / The associated liquid block, if present |
+| `getBucket()` | 按流体的桶物品键返回 `Optional<Item>` / Resolve the optional bucket item by key |
 
 ### 示例 / Example
 
-```java
-public static final FluidEntry<BaseFlowingFluid.Flowing> MY_FLUID = REGISTRATE
-        .fluid("my_fluid", still, flow, FluidType::new).register();
+在注册完成后读取流体状态和附属条目。使用 `noBucket()` 的流体仍可有方块。
 
-// 使用 / Usage
-Fluid source = MY_FLUID.getSource();
-Optional<Block> block = MY_FLUID.getBlock();
+Read states and associated entries after registration. A fluid registered with `noBucket()` can still have a block.
+
+```java
+FluidState source = MY_FLUID.getSource();
+FluidState flowing = MY_FLUID.get().getFlowing(4);
+boolean sameFluid = MY_FLUID.is(flowing.getType());
+Optional<LiquidBlock> block = MY_FLUID.getBlock();
 Optional<Item> bucket = MY_FLUID.getBucket();
-boolean isSame = MY_FLUID.is(otherFluid);
 ```
 
 ---

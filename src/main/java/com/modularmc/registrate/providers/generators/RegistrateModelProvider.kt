@@ -19,7 +19,7 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 
 /** 在同一轮任务中生成方块状态和物品模型，使两个生成器共享已经登记的物品模型信息。 */
 open class RegistrateModelProvider(private val parent: AbstractRegistrate<*>, output: PackOutput) :
-	ModelProvider(output, parent.modid),
+	ModelProvider(output),
 	RegistrateProvider {
 	/** 先生成方块状态和模型，再运行物品模型回调。两步使用相同的物品模型输出记录。 */
 	override fun registerModels(blockModels: BlockModelGenerators, itemModels: ItemModelGenerators) {

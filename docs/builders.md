@@ -103,7 +103,7 @@ public static final BlockEntry<MyStairsBlock> MY_STAIRS = REGISTRATE
         .block("my_stairs", MyStairsBlock::new)
         .simpleItem()  // 或 .item() 进行自定义 / or .item() for custom
         .tag(BlockTags.STAIRS)
-        .blockstate(() -> (ctx, prov) -> prov.stairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
+        .blockstate(() -> (ctx, prov) -> prov.generateStairsBlock(ctx.getEntry(), prov.modBlockTexture(ctx.getName())))
         .lang("Special Stairs")
         .register();
 ```
@@ -134,20 +134,39 @@ public class ItemBuilder<T extends Item, P>
 | `defaultLang()`                                                     | 自动生成语言条目 / Auto-generate lang entry        |
 | `lang(String)`                                                      | 自定义语言名称 / Custom lang name                 |
 | `recipe(NonNullBiConsumer)`                                         | 添加配方生成 / Add recipe                        |
-| `burnTime(int)`                                                     | 设置燃料燃烧时间（tick）/ Set fuel burn time (ticks) |
-| `compostable(float)`                                                | 设置堆肥机概率 / Set composter chance             |
+| `cookingFuel(ResourceKey<ContextIntProvider>)`                        | 引用燃烧时间提供器 / Reference a burn time provider |
+| `compostable(ResourceKey<ContextIntProvider>)`                        | 引用堆肥层数提供器 / Reference a compost layer provider |
+| `burnTime(int)`                                                     | 设置熔炉燃烧时间（正整数，单位为游戏刻）/ Set a positive furnace burn time in ticks |
+| `compostable(float)`                                                | 设置堆肥桶增加一层的概率 / Set the chance of adding a compost layer (`0.0–1.0`) |
 | `clientExtension(NonNullSupplier<Supplier<IClientItemExtensions>>)` | 添加客户端扩展 / Add client item extensions       |
 | `tag(TagKey<Item>...)`                                              | 添加物品标签 / Add item tags                     |
 | `register()`                                                        | 返回 `ItemEntry<T>` / Returns `ItemEntry<T>` |
 
+已有数值提供器时直接传入它的注册键。下面的物品复用原版的煤炭燃烧时间和 50% 堆肥概率，无需为这两个组件生成额外文件。
+
+Pass registry keys to reuse existing providers. This item uses the burn time of coal and a 50% composting chance without generating extra files for either component.
+
+```java
+REGISTRATE.item("plant_charcoal", Item::new)
+    .cookingFuel(ContextIntProviders.COOKING_TIME_COAL)
+    .compostable(ContextIntProviders.COMPOSTABLE_LOW_MEDIUM)
+    .register();
+```
+
+`burnTime` 和自定义堆肥概率需要运行 DataGen，并将生成的 `data/<modid>/context_int_provider/` 目录打入模组。烟熏炉和高炉默认消耗一半的燃烧时间，向下取整。堆肥概率为 `0` 时不会增加层数，正概率时空桶的第一层必定成功。`0.3`、`0.5`、`0.65`、`0.85` 和 `1` 复用原版预设。重复配置同一个组件时，最后一次调用生效。
+
+Run DataGen for `burnTime` and custom composting chances. Include `data/<modid>/context_int_provider/` in your mod. Smokers and blast furnaces halve the burn time by default, rounding down. A chance of `0` adds no layers. A positive chance always adds the first layer to an empty composter. Chances of `0.3`, `0.5`, `0.65`, `0.85` and `1` use vanilla presets. The last call for each component wins.
+
 ### 示例 / Example
 
 ```java
+import net.neoforged.neoforge.common.Tags;
+
 public static final ItemEntry<Item> MY_ITEM = REGISTRATE
         .item("my_item", Item::new)
         .properties(p -> p.food(new FoodProperties.Builder()
                 .nutrition(4).saturationModifier(0.5f).build()))
-        .tag(ItemTags.FOOD)
+        .tag(Tags.Items.FOODS)
         .tab(MyMod.CREATIVE_TAB)
         .register();
 ```
@@ -234,57 +253,56 @@ public static final EntityEntry<MyEntity> MY_ENTITY = REGISTRATE
 
 ## FluidBuilder
 
-用于注册流体。  
-Used for registering fluids.
+26.4 的每种流体只在 `Registries.FLUID` 中注册一次。源状态和流动状态共用同一 ID、标签和翻译键。
+
+In 26.4, each fluid has one entry in `Registries.FLUID`. Its source and flowing states share an ID, tags and translation key.
 
 ```java
-public class FluidBuilder<T extends BaseFlowingFluid, P>
+public class FluidBuilder<T extends FlowingFluid, P>
         extends AbstractBuilder<Fluid, T, P, FluidBuilder<T, P>>
 ```
 
 ### 创建 / Creation
 
+`REGISTRATE.fluid("my_fluid")` 默认创建 `BaseFlowingFluid`、同名液体方块和 `my_fluid_bucket`。默认纹理位于模组命名空间中的 `block/my_fluid_still` 和 `block/my_fluid_flow`。
+
+`REGISTRATE.fluid("my_fluid")` creates a `BaseFlowingFluid`, a liquid block with the same name and a `my_fluid_bucket`. Its default textures are `block/my_fluid_still` and `block/my_fluid_flow` in the mod namespace.
+
 ```java
-// 基本创建（默认 FluidType）/ Basic creation (default FluidType)
-registrate.fluid("my_fluid",
-        Identifier.withDefaultNamespace("block/water_still"),
-        Identifier.withDefaultNamespace("block/water_flow"),
-        FluidType::new)
+public static final FluidEntry<BaseFlowingFluid> MY_FLUID = REGISTRATE
+        .fluid("my_fluid",
+                Identifier.withDefaultNamespace("block/water_still"),
+                Identifier.withDefaultNamespace("block/water_flow"))
+        .properties(p -> p.lightEmission(15))
+        .register();
 ```
+
+自定义流体可将 `MyFluid::new` 作为最后一个参数。工厂接收 `Fluid.Properties` 和可空的 `Supplier<? extends LiquidBlock>`。方块在流体之后注册，请将供应器传给父构造器，构造时不要取值。使用 `.noBlock()` 时供应器为 `null`。
+
+Pass `MyFluid::new` as the last argument for a custom fluid. The factory receives `Fluid.Properties` and a nullable `Supplier<? extends LiquidBlock>`. Pass the supplier to the superclass without resolving it during construction. Blocks register after fluids. With `.noBlock()` the supplier is `null`.
 
 ### 方法 / Methods
 
-| 方法 / Method                                                     | 描述 / Description                                               |
-|-----------------------------------------------------------------|----------------------------------------------------------------|
-| `properties(NonNullConsumer<FluidType.Properties>)`             | 修改流体类型属性 / Modify fluid type properties                        |
-| `fluidProperties(NonNullConsumer<BaseFlowingFluid.Properties>)` | 修改流体属性 / Modify fluid properties                               |
-| `defaultLang()`                                                 | 自动生成语言条目 / Auto-generate lang entry                            |
-| `lang(String)`                                                  | 自定义语言名称 / Custom lang name                                     |
-| `defaultSource()`                                               | 使用默认流体源 / Use default fluid source                             |
-| `source(NonNullFunction)`                                       | 自定义流体源 / Custom fluid source                                   |
-| `defaultBlock()`                                                | 自动生成流体方块 / Auto-generate fluid block                           |
-| `block()`                                                       | 返回 `BlockBuilder` 配置流体方块 / Return BlockBuilder for fluid block |
-| `block(NonNullBiFunction)`                                      | 使用自定义工厂创建流体方块 / Custom fluid block factory                     |
-| `noBlock()`                                                     | 不生成流体方块 / Skip fluid block generation                          |
-| `defaultBucket()`                                               | 自动生成流体桶 / Auto-generate fluid bucket                           |
-| `bucket()`                                                      | 返回 `ItemBuilder` 配置流体桶 / Return ItemBuilder for bucket         |
-| `bucket(NonNullBiFunction)`                                     | 自定义桶 / Custom bucket                                           |
-| `noBucket()`                                                    | 不生成桶 / Skip bucket generation                                  |
-| `model(Identifier, Identifier)`                                      | 设置静态和流动纹理 / Set still and flowing textures                     |
-| `clientExtension(NonNullSupplier)`                              | 添加客户端流体类型扩展 / Add client fluid type extensions                 |
-| `tag(TagKey<Fluid>...)`                                         | 添加流体标签 / Add fluid tags                                        |
-| `removeTag(TagKey<Fluid>...)`                                   | 移除流体标签 / Remove fluid tags                                     |
-| `register()`                                                    | 返回 `FluidEntry<T>` / Returns `FluidEntry<T>`                   |
+| 方法 / Method | 描述 / Description |
+| --- | --- |
+| `properties(NonNullConsumer<Fluid.Properties>)` | 按调用顺序配置流体属性 / Configure fluid properties in call order |
+| `defaultLang()`, `lang(String)`, `localization(...)` | 配置流体名称和译文 / Configure the fluid name and translations |
+| `block()`, `block(factory)` | 返回液体方块构建器 / Configure the liquid block |
+| `noBlock()` | 禁用方块 / Skip the block |
+| `bucket()`, `bucket(factory)` | 返回桶物品构建器 / Configure the bucket item |
+| `noBucket()` | 禁用桶，保留方块配置 / Skip the bucket and preserve block settings |
+| `model(still, flow)`, `model(factory)` | 设置纹理或提供流体模型 / Set textures or supply the fluid model |
+| `clientExtension(factory)` | 绑定 `IClientFluidExtensions` / Bind client extensions |
+| `tag(tags...)`, `removeTag(tags...)` | 添加或移除标签 / Add or remove tags |
+| `register()` | 返回 `FluidEntry<T>` / Return the fluid entry |
 
 ### 示例 / Example
 
 ```java
-public static final FluidEntry<BaseFlowingFluid.Flowing> MY_FLUID = REGISTRATE
-        .fluid("my_fluid",
-                Identifier.withDefaultNamespace("block/water_still"),
-                Identifier.withDefaultNamespace("block/water_flow"),
-                FluidType::new)
-        .properties(p -> p.lightLevel(15).canConvertToSource(true))
+public static final FluidEntry<BaseFlowingFluid> GLOWING_WATER = REGISTRATE
+        .fluid("glowing_water", BaseFlowingFluid::new)
+        .properties(p -> p.lightEmission(7))
+        .noBucket()
         .register();
 ```
 
@@ -316,15 +334,19 @@ MenuFactory<T>       // (type, windowId, inv) -> T
 ForgeMenuFactory<T>  // (type, windowId, inv, buffer) -> T
 
 // 屏幕工厂 / Screen factory
-ScreenFactory<M, S>  // (menu, inv, displayName) -> S
+MenuScreens.ScreenConstructor<M, S>  // (menu, inv, displayName) -> S
 ```
+
+界面构造器通过 `ClientRegistries.MENU_SCREEN` 按菜单 ID 注册。服务端创建菜单或未附带数据时，`ForgeMenuFactory` 收到的缓冲区为 `null`。附加数据由 `MenuEntry.open` 传给 `writeClientSideData`。
+
+The screen constructor registers under the menu ID in `ClientRegistries.MENU_SCREEN`. The `ForgeMenuFactory` buffer is `null` on the server or when no extra data is supplied. `MenuEntry.open` passes the extra data writer to `writeClientSideData`.
 
 ### 示例 / Example
 
 ```java
 public static final MenuEntry<ChestMenu> MY_MENU = REGISTRATE
         .menu("my_menu",
-            (type, windowId, inv) -> new ChestMenu(type, windowId, inv, new SimpleContainer(9), 9),
+            (type, windowId, inv) -> new ChestMenu(type, windowId, inv, new SimpleContainer(9), 1),
             () -> ContainerScreen::new)
         .register();
 ```

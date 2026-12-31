@@ -86,13 +86,18 @@ repositories {
         forRepository { mavenCentral() }
         filter {
             includeGroup("it.unimi.dsi")
-            includeGroup("org.lwjgl")
             includeGroup("com.google.guava")
             includeGroup("org.jacoco")
             includeGroupAndSubgroups("io.netty")
             includeGroupAndSubgroups("org.jetbrains")
             includeGroupAndSubgroups("org.ow2")
         }
+    }
+    exclusiveContent {
+        forRepositories(mavenCentral(), maven {
+            url = "https://libraries.minecraft.net/"
+        })
+        filter { includeGroup("org.lwjgl") }
     }
     exclusiveContent { // ModularMC
         forRepository { maven { url = "https://nexus.jsdu.cn/snapshots/" } }

@@ -1,41 +1,33 @@
 package com.modularmc.registrate.providers.loot
 
 import com.modularmc.registrate.AbstractRegistrate
+import com.modularmc.registrate.internal.util.RegistrateLogger
 import com.modularmc.registrate.providers.core.ProviderType
-import com.modularmc.registrate.providers.core.RegistrateProvider
 import com.modularmc.registrate.util.nullness.NonNullConsumer
 
-import net.minecraft.core.Holder
 import net.minecraft.core.HolderLookup
-import net.minecraft.core.WritableRegistry
-import net.minecraft.data.PackOutput
+import net.minecraft.core.registries.Registries
 import net.minecraft.data.loot.LootTableProvider
+import net.minecraft.data.loot.LootTableProvider.SubProviderEntry
 import net.minecraft.data.loot.LootTableSubProvider
-import net.minecraft.resources.ResourceKey
 import net.minecraft.util.ProblemReporter
 import net.minecraft.util.context.ContextKeySet
-import net.minecraft.world.level.storage.loot.LootTable
 import net.minecraft.world.level.storage.loot.ValidationContextSource
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets
-import net.neoforged.fml.LogicalSide
+import net.neoforged.neoforge.data.event.DatapackRegistryGatherer
 
 import com.google.common.collect.HashMultimap
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import org.apache.commons.lang3.function.TriFunction
 
-import java.util.concurrent.CompletableFuture
-import java.util.function.BiConsumer
 import java.util.function.Consumer
 
-/** 为所属模组组织各类掉落表的生成任务，并在收集后运行原版及自定义校验。 */
-open class RegistrateLootTableProvider(private val parent: AbstractRegistrate<*>, output: PackOutput, private val lookup: CompletableFuture<HolderLookup.Provider>) :
-	LootTableProvider(output, emptySet(), emptyList(), lookup),
-	RegistrateProvider {
-	/** 定义一类掉落表所使用的上下文参数和生成器工厂。 */
-	interface LootType<T : RegistrateLootTables> {
-		/** 从本轮查询和所属模组创建掉落表生成器，在生成阶段调用 [callback] 收集该类掉落表。 */
-		fun getLootCreator(provider: HolderLookup.Provider, parent: AbstractRegistrate<*>, callback: Consumer<T>): T
+/** 收集模组的掉落表回调，交给原版引导器处理随机序列、加载条件和注册表校验。 */
+open class RegistrateLootTableProvider(private val parent: AbstractRegistrate<*>) {
+	/** 按参数集和工厂组织一类掉落表。工厂在每次引导时创建子提供器，不能跨轮次复用输出。 */
+	interface LootType<T : LootTableSubProvider> {
+		/** 使用本次输出及所属模组创建生成器，在生成阶段调用 [callback] 收集该类掉落表。 */
+		fun getLootCreator(output: LootTableSubProvider.Context, parent: AbstractRegistrate<*>, callback: Consumer<T>): T
 
 		/** 返回此类掉落表允许使用的上下文参数集合。 */
 		fun getLootSet(): ContextKeySet
@@ -49,9 +41,9 @@ open class RegistrateLootTableProvider(private val parent: AbstractRegistrate<*>
 
 			/** 登记一类掉落表的参数集合与生成器工厂。同名登记会替换该类的定义。 */
 			@JvmStatic
-			fun <T : RegistrateLootTables> register(name: String, set: ContextKeySet, factory: TriFunction<HolderLookup.Provider, AbstractRegistrate<*>, Consumer<T>, T>): LootType<T> {
+			fun <T : LootTableSubProvider> register(name: String, set: ContextKeySet, factory: TriFunction<LootTableSubProvider.Context, AbstractRegistrate<*>, Consumer<T>, T>): LootType<T> {
 				val type = object : LootType<T> {
-					override fun getLootCreator(provider: HolderLookup.Provider, parent: AbstractRegistrate<*>, callback: Consumer<T>): T = factory.apply(provider, parent, callback)
+					override fun getLootCreator(output: LootTableSubProvider.Context, parent: AbstractRegistrate<*>, callback: Consumer<T>): T = factory.apply(output, parent, callback)
 
 					override fun getLootSet(): ContextKeySet = set
 				}
@@ -61,55 +53,52 @@ open class RegistrateLootTableProvider(private val parent: AbstractRegistrate<*>
 		}
 	}
 
-	private val specialLootActions = HashMultimap.create<LootType<*>, Consumer<RegistrateLootTables>>()
-	private val lootActions = HashMultimap.create<ContextKeySet, Consumer<BiConsumer<ResourceKey<LootTable>, LootTable.Builder>>>()
-	private val currentLootCreators = ObjectOpenHashSet<RegistrateLootTables>()
+	private val specialLootActions = HashMultimap.create<LootType<*>, Consumer<LootTableSubProvider>>()
+	private val lootActions = HashMultimap.create<ContextKeySet, Consumer<LootTableSubProvider.Context>>()
+	private val validators = Object2ObjectOpenHashMap<LootType<*>, RegistrateLootTables>()
 
-	/** 返回本轮已就绪的注册表查询。查询尚未完成时抛出 [IllegalStateException]。 */
-	open fun getProvider(): HolderLookup.Provider = checkNotNull(lookup.getNow(null)) { "Loot table registry lookup is not ready" }
-
-	/** 按条目的注册键查询引用。缺少注册表或条目时抛出异常。 */
-	open fun <T : Any> resolve(key: ResourceKey<T>): Holder<T> = getProvider().lookupOrThrow(key.registryKey()).getOrThrow(key)
-
-	/** 掉落表作为服务端数据生成。 */
-	override fun getSide(): LogicalSide = LogicalSide.SERVER
-
-	/** 先按原版规则校验全部掉落表，再调用本轮各子生成器的校验入口。 */
-	override fun validate(tables: WritableRegistry<LootTable>, validationContext: ValidationContextSource, problems: ProblemReporter.Collector) {
-		super.validate(tables, validationContext, problems)
-		for (creator in currentLootCreators) creator.validate(tables, validationContext)
-	}
-
-	/** 为指定掉落表类型追加生成回调。回调接收该类型的生成器。 */
+	/** 为指定类型追加回调。类型键保证回调只接收由同一工厂创建的生成器。 */
 	@Suppress("UNCHECKED_CAST")
-	open fun <T : RegistrateLootTables> addLootAction(type: LootType<T>, action: NonNullConsumer<T>) {
-		specialLootActions.put(type, action as Consumer<RegistrateLootTables>)
+	open fun <T : LootTableSubProvider> addLootAction(type: LootType<T>, action: NonNullConsumer<T>) {
+		specialLootActions.put(type, action as Consumer<LootTableSubProvider>)
 	}
 
-	/** 按上下文参数集合追加生成回调。回调通过接收器提交掉落表键和构建器。 */
-	open fun addLootAction(set: ContextKeySet, action: Consumer<BiConsumer<ResourceKey<LootTable>, LootTable.Builder>>) {
+	/** 按上下文参数集合追加回调。使用本轮上下文查询注册表并提交掉落表。 */
+	open fun addLootAction(set: ContextKeySet, action: Consumer<LootTableSubProvider.Context>) {
 		lootActions.put(set, action)
 	}
 
-	private fun <T : RegistrateLootTables> getLootCreator(provider: HolderLookup.Provider, type: LootType<T>): LootTableSubProvider {
-		val creator = type.getLootCreator(provider, parent) { tables ->
+	private fun <T : LootTableSubProvider> getLootCreator(output: LootTableSubProvider.Context, type: LootType<T>): T {
+		val creator = type.getLootCreator(output, parent) { tables ->
 			for (action in specialLootActions[type]) action.accept(tables)
 		}
-		currentLootCreators.add(creator)
+		// NeoForge 分别为全局查询和模组输出引导条目，同一类型只需校验一次。
+		if (creator is RegistrateLootTables) validators[type] = creator
 		return creator
 	}
 
-	/** 收集所属模组的掉落表配置，并返回按类型和上下文创建的子生成任务。 */
-	override fun getTables(): List<SubProviderEntry> {
+	internal fun gather(entries: DatapackRegistryGatherer) {
 		parent.genData(ProviderType.LOOT, this)
-		currentLootCreators.clear()
-		return buildList(lootTypes.size + lootActions.keySet().size) {
+		val tables = buildList {
 			for (type in lootTypes.values) {
 				add(SubProviderEntry({ getLootCreator(it, type) }, type.getLootSet()))
 			}
 			for ((set, actions) in lootActions.asMap()) {
-				add(SubProviderEntry({ LootTableSubProvider { callback -> actions.forEach { it.accept(callback) } } }, set))
+				add(SubProviderEntry({ output -> LootTableSubProvider { actions.forEach { it.accept(output) } } }, set))
 			}
+		}
+		if (tables.isNotEmpty()) entries.add(Registries.LOOT_TABLE, LootTableProvider(emptySet(), tables))
+	}
+
+	internal fun validate(registries: HolderLookup.Provider) {
+		if (validators.isEmpty()) return
+		val tables = registries.lookupOrThrow(Registries.LOOT_TABLE)
+		val problems = ProblemReporter.Collector()
+		val validation = ValidationContextSource(problems)
+		for (creator in validators.values) creator.validate(tables, validation)
+		check(!problems.hasErrors()) { "Invalid loot tables for ${parent.modid}: ${problems.report}" }
+		if (problems.hasAnyProblems()) {
+			RegistrateLogger.datagen().warn(RegistrateLogger.modMessage("Loot table warnings: {}"), parent.modid, problems.report)
 		}
 	}
 
