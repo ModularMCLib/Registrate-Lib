@@ -178,8 +178,19 @@ REGISTRATE.block("my_block", MyBlock::new)
 | `wall(...)`                                                        | 墙配方 / Wall recipe                             |
 | `door(...)`                                                        | 门配方 / Door recipe                             |
 | `trapDoor(...)`                                                    | 活板门配方 / Trapdoor recipe                       |
-| `hangingSign(result, ingredient)`                                    | 按持有原料的条件解锁并保存悬挂式告示牌配方 / Save a hanging sign recipe unlocked by the input item |
-| `hangingSignBuilder(result, ingredient)`                             | 传入 `Ingredient`，设置解锁条件后调用 `save` / Pass an `Ingredient`, set the unlock criteria, then call `save` |
+| `hangingSignBuilder(result, ingredient)`                             | 创建 26.2 原生悬挂式告示牌配方构建器 / Create the native 26.2 hanging sign recipe builder |
+
+### 悬挂式告示牌 / Hanging Signs
+
+从 `hangingSign(result, log)` 迁移时，在配方回调中使用 `hangingSignBuilder`，传入 `Ingredient` 并显式解锁和保存。下例保留了原来的解锁条件、默认配方 ID 和每次 6 个的产量。
+
+To migrate from `hangingSign(result, log)`, call `hangingSignBuilder` with an `Ingredient` in the recipe callback, then set the unlock criterion and save the recipe. This preserves the original unlock condition, default recipe ID and yield of six.
+
+```java
+recipes.hangingSignBuilder(result, Ingredient.of(log))
+        .unlockedBy("has_stripped_logs", recipes.has(log))
+        .save(recipes);
+```
 
 ---
 
