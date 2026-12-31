@@ -82,11 +82,6 @@ neoForge {
 }
 repositories {
     mavenLocal()
-    maven {
-        name = "fury"
-        url = uri("https://maven.fury.io/modularmclib/")
-        content { includeGroup("com.modularmc.mmclutils") }
-    }
     mavenCentral()
     // Resolve libraries hosted on Maven Central without querying mod repositories.
     exclusiveContent { // Force
@@ -99,6 +94,12 @@ repositories {
             includeGroupAndSubgroups("io.netty")
             includeGroupAndSubgroups("org.jetbrains")
             includeGroupAndSubgroups("org.ow2")
+        }
+    }
+    exclusiveContent { // ModularMC
+        forRepository { maven { url = "https://nexus.jsdu.cn/snapshots/" } }
+        filter {
+            includeGroupAndSubgroups("com.modularmc.mmclutils")
         }
     }
 }

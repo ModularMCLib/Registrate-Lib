@@ -8,8 +8,8 @@ publishing {
 
     repositories {
         maven {
-            name = "jsdu Maven"
-            url = uri("https://nexus.jsdu.cn/snapshots")
+            name = "JSDU"
+            url = "https://nexus.jsdu.cn/snapshots/"
             authentication {
                 basic(BasicAuthentication)
             }

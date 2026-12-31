@@ -3,6 +3,8 @@ package com.modularmc.registrate.localization.annotation
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.FieldVisitor
@@ -17,21 +19,25 @@ import org.objectweb.asm.tree.MethodNode
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** 从字段常量或直接调用 Component.translatable 的静态初始化中读取键。 */
+/** 只读取字节码，识别枚举常量、字符串常量和直接调用 Component.translatable 的静态初始化。 */
 internal object FieldTranslationKeys {
 	private val component = Type.getType(Component::class.java)
 	private val mutableComponent = Type.getType(MutableComponent::class.java)
 	private val translatable = Type.getMethodDescriptor(mutableComponent, Type.getType(String::class.java))
 
-	fun read(path: Path): Map<String, String> {
-		val keys = HashMap<String, String>()
-		val componentFields = HashSet<String>()
+	class Fields(val keys: Map<String, String>, val enumConstants: Set<String>)
+
+	fun read(path: Path): Fields {
+		val keys = Object2ObjectOpenHashMap<String, String>()
+		val enumConstants = ObjectOpenHashSet<String>()
+		val componentFields = ObjectOpenHashSet<String>()
 		val reader = Files.newInputStream(path).use { ClassReader(it) }
 		reader.accept(
 			object : ClassVisitor(Opcodes.ASM9) {
 				override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor? {
 					val required = Opcodes.ACC_STATIC or Opcodes.ACC_FINAL
 					if (access and required == required) {
+						if (access and Opcodes.ACC_ENUM != 0) enumConstants.add(name)
 						if (value is String) keys[name] = value
 						if (descriptor == component.descriptor || descriptor == mutableComponent.descriptor) componentFields.add(name)
 					}
@@ -42,7 +48,7 @@ internal object FieldTranslationKeys {
 					if (name != "<clinit>" || componentFields.isEmpty()) return null
 					return object : MethodNode(Opcodes.ASM9) {
 						override fun visitEnd() {
-							val assigned = HashSet<String>()
+							val assigned = ObjectOpenHashSet<String>()
 							for (instruction in instructions) {
 								if (instruction !is FieldInsnNode || instruction.opcode != Opcodes.PUTSTATIC ||
 									instruction.owner != reader.className || instruction.name !in componentFields
@@ -59,7 +65,7 @@ internal object FieldTranslationKeys {
 			},
 			ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES,
 		)
-		return keys
+		return Fields(keys, enumConstants)
 	}
 
 	private fun componentKey(store: FieldInsnNode): String? {
