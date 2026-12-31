@@ -18,11 +18,11 @@
 | 分支 / Branch | Minecraft | NeoForge | Java | CI | 最新 Maven / Latest Maven | 下载 / Download |
 | --- | --- | --- | --- | --- | --- | --- |
 | [`26.1`](https://github.com/ModularMCLib/Registrate-Lib/tree/26.1) | `26.1.2` | `26.1.2.126` | `25` | [![CI (26.1)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=26.1&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A26.1) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.fury.io%2Fmodularmclib%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-26.1.2%2Fmaven-metadata.xml&style=flat-square)](https://maven.fury.io/modularmclib/com/modularmc/registrate/registratelib-26.1.2/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-26.1) |
-| [`1.21`](https://github.com/ModularMCLib/Registrate-Lib/tree/1.21) | `1.21.1` | `21.1.265` | `21` | [![CI (1.21)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=1.21&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A1.21) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.fury.io%2Fmodularmclib%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-1.21.1%2Fmaven-metadata.xml&style=flat-square)](https://maven.fury.io/modularmclib/com/modularmc/registrate/registratelib-1.21.1/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-1.21) |
+| [`1.21`](https://github.com/ModularMCLib/Registrate-Lib/tree/1.21) | `1.21.1` | `21.1.265` | `21` | [![CI (1.21)](https://img.shields.io/github/actions/workflow/status/ModularMCLib/Registrate-Lib/auto-build.yml?branch=1.21&style=flat-square)](https://github.com/ModularMCLib/Registrate-Lib/actions/workflows/auto-build.yml?query=branch%3A1.21) | [![Latest Maven version](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fnexus.jsdu.cn%2Fsnapshots%2Fcom%2Fmodularmc%2Fregistrate%2Fregistratelib-1.21.1%2Fmaven-metadata.xml&style=flat-square)](https://nexus.jsdu.cn/snapshots/com/modularmc/registrate/registratelib-1.21.1/maven-metadata.xml) | [开发快照 / Snapshot](https://github.com/ModularMCLib/Registrate-Lib/releases/tag/latest-1.21) |
 
-Maven 徽章显示 [ModularMCLib Maven](https://maven.fury.io/modularmclib/) 为对应 Minecraft 版本公开的最新版本。带 `-SNAPSHOT` 的版本是开发快照。
+Maven 徽章链接到各分支的发布元数据。1.21 分支的正式版和开发快照都发布到同一个 [JSDU 仓库](https://nexus.jsdu.cn/snapshots/)。开发快照的版本号以 `-SNAPSHOT` 结尾。
 
-The Maven badges show the latest published versions for each Minecraft version in [ModularMCLib Maven](https://maven.fury.io/modularmclib/). Versions ending in `-SNAPSHOT` are development builds.
+The Maven badges link to each branch’s publication metadata. The 1.21 branch publishes both releases and development snapshots to the same [JSDU repository](https://nexus.jsdu.cn/snapshots/). Snapshot versions end in `-SNAPSHOT`.
 
 本仓库是 ModularMCLib 维护的 Registrate 分支，包命名空间为 `com.modularmc.registrate`。
 
@@ -143,21 +143,36 @@ To get an overview of the different APIs and methods, check out the Javadocs (TB
 
 ## 项目设置 / Project Setup
 
-将库添加到 Gradle 依赖：  
-Add the library to your Gradle dependencies:
+在 Minecraft 1.21.1 项目中添加 JSDU 仓库和 RegistrateLib 依赖。
+
+Add the JSDU repository and RegistrateLib dependency to your Minecraft 1.21.1 project.
 
 ```groovy
+repositories {
+    maven {
+        name = "JSDU"
+        url = "https://nexus.jsdu.cn/snapshots/"
+    }
+}
+
 dependencies {
     implementation "com.modularmc.registrate:registratelib-${minecraft_version}:${registratelib_version}"
 }
 ```
 
-将 `minecraft_version` 和 `registratelib_version` 设为上表同一行的 Minecraft 和 Maven 版本。
+将 `minecraft_version` 设为 `1.21.1`，`registratelib_version` 设为所需的正式版或快照版本。RegistrateLib 已传递引入 MMCLUtils。直接使用 MMCLUtils 的项目也可以显式声明依赖。
 
-Set `minecraft_version` and `registratelib_version` to the Minecraft and Maven versions from the same row above.
+Set `minecraft_version` to `1.21.1` and `registratelib_version` to the release or snapshot you want. RegistrateLib includes MMCLUtils as a transitive dependency. Projects that use MMCLUtils directly can also declare it explicitly.
 
-然后在 `neoforge.mods.toml` 中将 `registratelib` 声明为必需依赖：  
-Then declare `registratelib` as a required dependency in your `neoforge.mods.toml`:
+```groovy
+dependencies {
+    implementation "com.modularmc.mmclutils:mmclutils-${minecraft_version}:${mmclutils_version}"
+}
+```
+
+在 `neoforge.mods.toml` 中声明最低兼容版本。下例要求正式版 `2.0.0` 或更高版本。若也支持 `2.0.0-SNAPSHOT`，请将范围改为 `[2.0.0-SNAPSHOT,)`。
+
+Set the minimum compatible version in `neoforge.mods.toml`. The example requires release `2.0.0` or later. Use `[2.0.0-SNAPSHOT,)` to also accept `2.0.0-SNAPSHOT`.
 
 ```toml
 [[dependencies.yourmodid]]
