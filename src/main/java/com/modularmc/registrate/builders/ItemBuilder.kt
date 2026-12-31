@@ -236,7 +236,7 @@ open class ItemBuilder<T : Item, P : Any> protected constructor(
 	}
 
 	private fun contextInt(type: ItemDatapackEntries, value: (BootstrapContext<ContextIntProvider>) -> ContextIntProvider): ResourceKey<ContextIntProvider> {
-		val key = ResourceKey.create(Registries.CONTEXT_INT_PROVIDER, resourceKey.identifier().withPrefix(type.prefix))
+		val key = resourceKey.dependent(Registries.CONTEXT_INT_PROVIDER) { type.prefix + it }
 		setData(type) { _, registries ->
 			registries.add(Registries.CONTEXT_INT_PROVIDER) { context -> context.register(key, value(context)) }
 		}
