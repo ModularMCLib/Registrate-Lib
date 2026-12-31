@@ -14,12 +14,9 @@ repositories {
         }
     }
     exclusiveContent {
-        forRepository {
-            maven {
-                name = "Mojang"
-                url = "https://libraries.minecraft.net/"
-            }
-        }
+        forRepositories(mavenCentral(), maven {
+            url = "https://libraries.minecraft.net/"
+        })
         filter { includeGroup("org.lwjgl") }
     }
     exclusiveContent { // ModularMC
