@@ -32,7 +32,7 @@ class RegistrateGenericProvider @ApiStatus.Internal constructor(private val cont
 	/** 返回含有逻辑侧的任务名称，供数据生成日志显示。 */
 	override fun getName(): String = "generic_${side.name.lowercase()}_provider"
 
-	/** 在数据生成阶段使用当前逻辑侧的输出位置和两层注册表查询创建子任务。 */
+	/** 在数据生成阶段使用当前逻辑侧的输出位置和本轮完整的注册表查询创建子任务。 */
 	fun interface Generator {
 		/** 从本轮 [context] 创建非空的提供器，交由当前批次运行，构造异常会终止本轮生成。 */
 		fun generate(context: ProviderType.Context<RegistrateGenericProvider>): DataProvider

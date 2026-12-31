@@ -36,7 +36,7 @@ interface RegistrateTagsProvider<T : Any> : RegistrateLookupFillerProvider {
 		output: PackOutput,
 		registry: ResourceKey<out Registry<T>>,
 		lookup: CompletableFuture<HolderLookup.Provider>,
-	) : TagsProvider<T>(output, registry, lookup, owner.modid),
+	) : TagsProvider<T>(output, registry, lookup),
 		RegistrateTagsProvider<T> {
 		/** 返回包含标签类型名称的数据生成任务名称。 */
 		override fun getName(): String = "Tags ($name)"

@@ -46,6 +46,10 @@ open class MenuEntry<T : AbstractContainerMenu>(owner: AbstractRegistrate<*>, de
 	 * @param extraData 按客户端工厂约定的顺序写入附加数据
 	 */
 	open fun open(player: ServerPlayer, displayName: Component, provider: MenuConstructor, extraData: Consumer<RegistryFriendlyByteBuf>) {
-		player.openMenu(SimpleMenuProvider(provider, displayName), extraData)
+		player.openMenu(object : SimpleMenuProvider(provider, displayName) {
+			override fun writeClientSideData(player: ServerPlayer, menu: AbstractContainerMenu, buffer: RegistryFriendlyByteBuf) {
+				extraData.accept(buffer)
+			}
+		})
 	}
 }

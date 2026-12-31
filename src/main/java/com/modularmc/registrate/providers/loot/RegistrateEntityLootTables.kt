@@ -2,6 +2,7 @@ package com.modularmc.registrate.providers.loot
 
 import com.modularmc.registrate.AbstractRegistrate
 
+import net.minecraft.core.Holder
 import net.minecraft.core.HolderGetter
 import net.minecraft.core.registries.Registries
 import net.minecraft.data.loot.EntityLootSubProvider
@@ -29,8 +30,8 @@ open class RegistrateEntityLootTables(output: LootTableSubProvider.Context, priv
 	}
 
 	/** 返回所属模组已注册的实体类型，供原版掉落表收集流程遍历。 */
-	override fun getKnownEntityTypes(): Stream<EntityType<*>> = parent.getAll<EntityType<*>, EntityType<*>>(Registries.ENTITY_TYPE).stream()
-		.map { it.get() }
+	override fun getKnownEntityTypes(): Stream<Holder.Reference<EntityType<*>>> = parent.getAll<EntityType<*>, EntityType<*>>(Registries.ENTITY_TYPE).stream()
+		.map { entityTypes.getOrThrow(it.key()) }
 
 	/** 返回实体掉落表使用的物品注册表查询。 */
 	fun itemLookup(): HolderGetter<Item> = items

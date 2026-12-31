@@ -3,12 +3,14 @@ package com.modularmc.registratetest.gametests
 import com.modularmc.registrate.providers.core.ProviderType
 import com.modularmc.registratetest.mod.TestMod
 
+import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
+import net.minecraft.world.item.BucketItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.SpawnEggItem
+import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Block
-import net.neoforged.neoforge.fluids.FluidType
-import net.neoforged.neoforge.registries.NeoForgeRegistries
+import net.minecraft.world.level.material.Fluid
 import net.neoforged.testframework.DynamicTest
 import net.neoforged.testframework.annotation.ForEachTest
 import net.neoforged.testframework.annotation.TestHolder
@@ -31,12 +33,22 @@ object RegistrationRuntimeTests {
 				mod.testblockitem.asStack().item.descriptionId,
 				"Block item should reuse the block description key",
 			)
-			helper.assertTrue(mod.testfluid.getBlock<Block>().isEmpty, "No block entry for the test fluid")
-			helper.assertTrue(mod.testfluid.getBucket<Item>().isEmpty, "No bucket for noBucket()")
+			val liquid = mod.testfluid.getBlock().orElseThrow()
+			helper.assertTrue(liquid.fluid === mod.testfluid.get(), "Block matches its registered fluid")
+			val light = liquid.defaultBlockState().getLightEmission(helper.level, helper.absolutePos(BlockPos.ZERO))
+			helper.assertValueEqual(15, light, "Liquid block inherits the fluid light level")
+			helper.assertTrue(mod.testfluid.getBucket().isEmpty, "No bucket for noBucket()")
+			helper.assertTrue(mod.testfluid.getSource().isSourceOfType(mod.testfluid.get()), "Canonical source state")
+			val flowing = mod.testfluid.get().getFlowing(4)
+			helper.assertTrue(!flowing.isSource && flowing.type === mod.testfluid.get(), "Flowing and source states use the same fluid")
+			helper.assertTrue(flowing.createLegacyBlock().block === liquid, "Flowing state uses the liquid block")
+			val bucket = mod.testbucketfluid.getBucket().orElseThrow()
+			helper.assertTrue(bucket is BucketItem && bucket.content === mod.testbucketfluid.get(), "Bucket holds its registered fluid")
 			val supplierFluid = mod.kotlinEntries.supplierFluid
+			helper.assertTrue(supplierFluid.getBlock().isEmpty && supplierFluid.getBucket().isEmpty, "No attachments when both are disabled")
 			helper.assertTrue(
-				mod.registrate().get<FluidType, FluidType>("test_supplier_fluid", NeoForgeRegistries.Keys.FLUID_TYPES).get() === supplierFluid.getType(),
-				"Fluid type supplied through the short overload is registered",
+				mod.registrate().get<Fluid, Fluid>("test_supplier_fluid", Registries.FLUID).get() === supplierFluid.get(),
+				"Fluid supplied through the short overload is registered",
 			)
 			helper.succeed()
 		}
@@ -52,9 +64,11 @@ object RegistrationRuntimeTests {
 			val mod = TestMod.instance()
 			val kotlinEntries = mod.kotlinEntries
 			helper.assertValueEqual("testmenu", mod.testmenu.id.path, "Menu registration path")
+			val inventory = helper.makeMockPlayer(GameType.CREATIVE).inventory
+			helper.assertTrue(mod.testmenu.create(1, inventory).type === mod.testmenu.get(), "Menu creation without extra data")
 			helper.assertValueEqual("entity.testmod.testentity", mod.testentity.get().descriptionId, "Entity translation key")
 			helper.assertTrue(
-				SpawnEggItem.getType(mod.testentitySpawnEgg.asStack()) === mod.testentity.get(),
+				SpawnEggItem.spawnsEntity(mod.testentitySpawnEgg.asStack(), mod.testentity.get()),
 				"Spawn egg should resolve to the registered entity type",
 			)
 			helper.assertValueEqual("testitem", mod.testduplicatename.id.path, "Duplicate-name entity registration path")

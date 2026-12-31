@@ -48,6 +48,7 @@ import net.minecraft.data.worldgen.biome.OverworldBiomes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.ItemTags;
@@ -79,6 +80,7 @@ import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
@@ -92,6 +94,8 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
@@ -109,7 +113,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
-import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.RegistryBuilder;
 import net.neoforged.testframework.conf.ClientConfiguration;
 import net.neoforged.testframework.conf.Feature;
@@ -127,6 +130,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /** 注册示例方块、物品、流体等内容，并为数据生成和游戏测试提供集成用例。 */
 @Mod(TestMod.MOD_ID)
@@ -239,6 +243,19 @@ public class TestMod {
         }
     }
 
+    /** 允许相邻的源状态生成新源，并在方块注册完成后关联液体方块。 */
+    public static final class TestFluid extends BaseFlowingFluid {
+
+        public TestFluid(Fluid.Properties properties, @Nullable Supplier<? extends LiquidBlock> block) {
+            super(properties, block);
+        }
+
+        @Override
+        public boolean canConvertToSource(FluidState state, ServerLevel level, BlockPos pos) {
+            return true;
+        }
+    }
+
     /** 用于示例自定义注册表的最小条目类型。 */
     public static final class TestCustomRegistryEntry {}
 
@@ -325,22 +342,22 @@ public class TestMod {
     public final ItemEntry<SpawnEggItem> testentitySpawnEgg = ItemEntry.cast(registrate.get("testentity_spawn_egg", Registries.ITEM));
 
     @VisibleForTesting
-    public final FluidEntry<BaseFlowingFluid.Flowing> testfluid = registrate.object("testfluid")
+    public final FluidEntry<TestFluid> testfluid = registrate.object("testfluid")
             .fluid(
                     Identifier.withDefaultNamespace("block/water_flow"),
                     Identifier.withDefaultNamespace("block/lava_still"),
-                    FluidType::new)
-            .properties(p -> p.lightLevel(15).canConvertToSource(true))
+                    TestFluid::new)
+            .properties(p -> p.lightEmission(15))
             .noBucket()
             .register();
 
     @VisibleForTesting
-    public final FluidEntry<BaseFlowingFluid.Flowing> testbucketfluid = registrate.object("testbucketfluid")
+    public final FluidEntry<TestFluid> testbucketfluid = registrate.object("testbucketfluid")
             .fluid(
                     Identifier.withDefaultNamespace("block/water_still"),
                     Identifier.withDefaultNamespace("block/water_flow"),
-                    FluidType::new)
-            .properties(p -> p.lightLevel(7).canConvertToSource(true))
+                    TestFluid::new)
+            .properties(p -> p.lightEmission(7))
             .register();
 
     @VisibleForTesting
@@ -483,8 +500,8 @@ public class TestMod {
         // testbiome.is(Feature.BAMBOO); // 此用法无法通过编译
         if (testfluid.getBucket().isPresent()) throw new IllegalStateException("Expected no bucket entry for test fluid");
         if (testfluid.getSiblingOptional(Registries.ITEM).isPresent()) throw new IllegalStateException("Expected no item sibling for test fluid");
-        if (testfluid.getBlock().isPresent()) throw new IllegalStateException("Expected no block sibling for test fluid");
-        if (testfluid.getSource().getSource() != testfluid.getSource()) throw new IllegalStateException("Expected canonical fluid source");
+        if (testfluid.getBlock().orElseThrow().fluid != testfluid.get()) throw new IllegalStateException("Expected the registered liquid block");
+        if (!testfluid.getSource().isSourceOfType(testfluid.get())) throw new IllegalStateException("Expected canonical fluid source");
         if (testbucketfluid.getBucket().isEmpty()) throw new IllegalStateException("Expected a generated bucket entry for test bucket fluid");
     }
 

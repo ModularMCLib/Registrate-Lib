@@ -1,6 +1,7 @@
 package com.modularmc.registrate.providers.loot
 
 import com.modularmc.registrate.AbstractRegistrate
+import com.modularmc.registrate.internal.util.RegistrateLogger
 import com.modularmc.registrate.providers.core.ProviderType
 import com.modularmc.registrate.util.nullness.NonNullConsumer
 
@@ -93,9 +94,12 @@ open class RegistrateLootTableProvider(private val parent: AbstractRegistrate<*>
 		if (validators.isEmpty()) return
 		val tables = registries.lookupOrThrow(Registries.LOOT_TABLE)
 		val problems = ProblemReporter.Collector()
-		val validation = ValidationContextSource(problems, registries)
+		val validation = ValidationContextSource(problems)
 		for (creator in validators.values) creator.validate(tables, validation)
-		check(problems.isEmpty) { "Invalid loot tables for ${parent.modid}: ${problems.report}" }
+		check(!problems.hasErrors()) { "Invalid loot tables for ${parent.modid}: ${problems.report}" }
+		if (problems.hasAnyProblems()) {
+			RegistrateLogger.datagen().warn(RegistrateLogger.modMessage("Loot table warnings: {}"), parent.modid, problems.report)
+		}
 	}
 
 	companion object {

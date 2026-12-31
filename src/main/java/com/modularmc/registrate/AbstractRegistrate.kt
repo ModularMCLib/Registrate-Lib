@@ -9,12 +9,10 @@ import com.modularmc.registrate.builders.BlockEntityBuilder.BlockEntityFactory
 import com.modularmc.registrate.builders.EntityBuilder
 import com.modularmc.registrate.builders.FluidBuilder
 import com.modularmc.registrate.builders.FluidBuilder.FluidFactory
-import com.modularmc.registrate.builders.FluidBuilder.FluidTypeFactory
 import com.modularmc.registrate.builders.ItemBuilder
 import com.modularmc.registrate.builders.MenuBuilder
 import com.modularmc.registrate.builders.MenuBuilder.ForgeMenuFactory
 import com.modularmc.registrate.builders.MenuBuilder.MenuFactory
-import com.modularmc.registrate.builders.MenuBuilder.ScreenFactory
 import com.modularmc.registrate.builders.base.AbstractBuilder
 import com.modularmc.registrate.builders.base.Builder
 import com.modularmc.registrate.builders.base.BuilderCallback
@@ -39,6 +37,7 @@ import com.modularmc.registrate.localization.locale.LocaleDerivation
 import com.modularmc.registrate.localization.resolution.TranslationRegistry
 import com.modularmc.registrate.localization.terminology.Terminology
 import com.modularmc.registrate.providers.RegistrateLangProvider.Companion.toEnglishName
+import com.modularmc.registrate.providers.core.DataGenBatch
 import com.modularmc.registrate.providers.core.DataProviderInitializer
 import com.modularmc.registrate.providers.core.GeneratorType
 import com.modularmc.registrate.providers.core.RegistrateDataProvider
@@ -52,6 +51,7 @@ import com.modularmc.registrate.util.nullness.NonNullFunction
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 import com.modularmc.registrate.util.nullness.NonNullUnaryOperator
 
+import net.minecraft.client.gui.screens.MenuScreens.ScreenConstructor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.MenuAccess
 import net.minecraft.core.Registry
@@ -75,6 +75,7 @@ import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockBehaviour
+import net.minecraft.world.level.material.FlowingFluid
 import net.minecraft.world.level.material.Fluid
 import net.neoforged.bus.api.IEventBus
 import net.neoforged.fml.loading.FMLEnvironment
@@ -82,8 +83,6 @@ import net.neoforged.neoforge.data.event.GatherDataEvent
 import net.neoforged.neoforge.data.loading.DatagenModLoader
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent
 import net.neoforged.neoforge.fluids.BaseFlowingFluid
-import net.neoforged.neoforge.fluids.BaseFlowingFluid.Flowing
-import net.neoforged.neoforge.fluids.FluidType
 import net.neoforged.neoforge.registries.DeferredHolder
 import net.neoforged.neoforge.registries.NewDatapackRegistryEvent
 import net.neoforged.neoforge.registries.NewRegistryEvent
@@ -252,9 +251,7 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 	 * @param event 本轮数据生成事件
 	 */
 	protected open fun onData(event: GatherDataEvent) {
-		val dataProvider = RegistrateDataProvider(this, modid, event)
-		provider = dataProvider
-		dataProvider.attach(event)
+		provider = DataGenBatch.attach(event, this)
 	}
 
 	/**
@@ -1056,232 +1053,77 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 
 	// 流体
 
-	/** 为当前名称创建流体构建器，使用默认纹理、默认流体类型和默认的流动流体实现。 */
-	open fun fluid(): FluidBuilder<Flowing, S> = fluid(self())
+	/** 使用当前条目名称和默认纹理创建流体。 */
+	open fun fluid(): FluidBuilder<BaseFlowingFluid, S> = fluid(self(), currentName())
 
-	/** 为当前名称创建流体构建器，使用默认纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。 */
-	open fun fluid(typeFactory: FluidTypeFactory): FluidBuilder<Flowing, S> = fluid(self(), typeFactory)
+	/** 使用指定名称及其对应的默认纹理创建流体。 */
+	open fun fluid(name: String): FluidBuilder<BaseFlowingFluid, S> = fluid(self(), name)
 
-	/** 为当前名称创建流体构建器，使用默认纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。 */
-	open fun fluid(fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, S> = fluid(self(), fluidType)
+	/** 使用当前条目名称和自定义流体工厂。 */
+	open fun <T : FlowingFluid> fluid(factory: FluidFactory<T>): FluidBuilder<T, S> = fluid(self(), currentName(), factory)
 
-	/** 为当前名称创建流体构建器，使用指定的源流体纹理和流动纹理，并使用默认流体类型和默认的流动流体实现。 */
-	open fun fluid(stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<Flowing, S> = fluid(self(), stillTexture, flowingTexture)
+	/** 用指定名称创建自定义流体，工厂接收属性和可选的液体方块供应器。 */
+	open fun <T : FlowingFluid> fluid(name: String, factory: FluidFactory<T>): FluidBuilder<T, S> = fluid(self(), name, factory)
 
-	/** 为当前名称创建流体构建器，使用指定纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。 */
-	open fun fluid(stillTexture: Identifier, flowingTexture: Identifier, typeFactory: FluidTypeFactory): FluidBuilder<Flowing, S> = fluid(self(), stillTexture, flowingTexture, typeFactory)
+	/** 为当前条目指定静止和流动纹理。 */
+	open fun fluid(stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<BaseFlowingFluid, S> = fluid(self(), currentName(), stillTexture, flowingTexture)
 
-	/** 为当前名称创建流体构建器，使用指定纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。 */
-	open fun fluid(stillTexture: Identifier, flowingTexture: Identifier, fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, S> = fluid(self(), stillTexture, flowingTexture, fluidType)
+	/** 使用指定名称和两种纹理创建流体。 */
+	open fun fluid(name: String, stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<BaseFlowingFluid, S> = fluid(self(), name, stillTexture, flowingTexture)
 
-	/** 为当前名称创建流体构建器，使用指定纹理和默认流体类型，并由 [fluidFactory] 创建流动流体。 */
-	open fun <T : BaseFlowingFluid> fluid(stillTexture: Identifier, flowingTexture: Identifier, fluidFactory: FluidFactory<T>): FluidBuilder<T, S> =
-		fluid(self(), stillTexture, flowingTexture, fluidFactory)
+	/** 为当前条目指定两种纹理和自定义工厂。 */
+	open fun <T : FlowingFluid> fluid(stillTexture: Identifier, flowingTexture: Identifier, factory: FluidFactory<T>): FluidBuilder<T, S> =
+		fluid(self(), currentName(), stillTexture, flowingTexture, factory)
 
-	/** 为当前名称创建流体构建器，使用指定纹理，并分别由 [typeFactory] 和 [fluidFactory] 创建流体类型和流动流体。 */
-	open fun <T : BaseFlowingFluid> fluid(stillTexture: Identifier, flowingTexture: Identifier, typeFactory: FluidTypeFactory, fluidFactory: FluidFactory<T>): FluidBuilder<T, S> =
-		fluid(self(), stillTexture, flowingTexture, typeFactory, fluidFactory)
+	/** 使用指定名称、纹理和工厂创建流体。 */
+	open fun <T : FlowingFluid> fluid(name: String, stillTexture: Identifier, flowingTexture: Identifier, factory: FluidFactory<T>): FluidBuilder<T, S> =
+		fluid(self(), name, stillTexture, flowingTexture, factory)
 
-	/** 为当前名称创建流体构建器，使用指定纹理和 [fluidType] 提供的流体类型，并由 [fluidFactory] 创建流动流体。 */
-	open fun <T : BaseFlowingFluid> fluid(stillTexture: Identifier, flowingTexture: Identifier, fluidType: NonNullSupplier<FluidType>, fluidFactory: FluidFactory<T>): FluidBuilder<T, S> =
-		fluid(self(), stillTexture, flowingTexture, fluidType, fluidFactory)
+	/** 以当前条目名称创建子构建器，调用 `build` 后返回 [parent]。 */
+	open fun <P : Any> fluid(parent: P): FluidBuilder<BaseFlowingFluid, P> = fluid(parent, currentName())
 
-	/** 以 [name] 为注册名创建流体构建器，使用默认纹理、默认流体类型和默认的流动流体实现。默认纹理路径仍以当前名称为基础，须先调用 [object]。 */
-	open fun fluid(name: String): FluidBuilder<Flowing, S> = fluid(self(), name)
+	/** 以 [name] 推导两种纹理路径，调用 `build` 后返回 [parent]。 */
+	open fun <P : Any> fluid(parent: P, name: String): FluidBuilder<BaseFlowingFluid, P> = fluid(parent, name, ::BaseFlowingFluid)
 
-	/** 以 [name] 为注册名创建流体构建器，使用默认纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。默认纹理路径仍以当前名称为基础，须先调用 [object]。 */
-	open fun fluid(name: String, typeFactory: FluidTypeFactory): FluidBuilder<Flowing, S> = fluid(self(), name, typeFactory)
+	/** 以当前条目名称创建自定义流体子构建器。 */
+	open fun <T : FlowingFluid, P : Any> fluid(parent: P, factory: FluidFactory<T>): FluidBuilder<T, P> = fluid(parent, currentName(), factory)
 
-	/** 以 [name] 为注册名创建流体构建器，使用默认纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。默认纹理路径仍以当前名称为基础，须先调用 [object]。 */
-	open fun fluid(name: String, fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, S> = fluid(self(), name, fluidType)
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定的源流体纹理和流动纹理，并使用默认流体类型和默认的流动流体实现。 */
-	open fun fluid(name: String, stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<Flowing, S> = fluid(self(), name, stillTexture, flowingTexture)
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。 */
-	open fun fluid(name: String, stillTexture: Identifier, flowingTexture: Identifier, typeFactory: FluidTypeFactory): FluidBuilder<Flowing, S> =
-		fluid(self(), name, stillTexture, flowingTexture, typeFactory)
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。 */
-	open fun fluid(name: String, stillTexture: Identifier, flowingTexture: Identifier, fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, S> =
-		fluid(self(), name, stillTexture, flowingTexture, fluidType)
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和默认流体类型，并由 [fluidFactory] 创建流动流体。 */
-	open fun <T : BaseFlowingFluid> fluid(name: String, stillTexture: Identifier, flowingTexture: Identifier, fluidFactory: FluidFactory<T>): FluidBuilder<T, S> =
-		fluid(self(), name, stillTexture, flowingTexture, fluidFactory)
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理，并分别由 [typeFactory] 和 [fluidFactory] 创建流体类型和流动流体。 */
-	open fun <T : BaseFlowingFluid> fluid(name: String, stillTexture: Identifier, flowingTexture: Identifier, typeFactory: FluidTypeFactory, fluidFactory: FluidFactory<T>): FluidBuilder<T, S> =
-		fluid(self(), name, stillTexture, flowingTexture, typeFactory, fluidFactory)
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和 [fluidType] 提供的流体类型，并由 [fluidFactory] 创建流动流体。 */
-	open fun <T : BaseFlowingFluid> fluid(
-		name: String,
-		stillTexture: Identifier,
-		flowingTexture: Identifier,
-		fluidType: NonNullSupplier<FluidType>,
-		fluidFactory: FluidFactory<T>,
-	): FluidBuilder<T, S> = fluid(self(), name, stillTexture, flowingTexture, fluidType, fluidFactory)
-
-	/** 为当前名称创建流体构建器，使用默认纹理、默认流体类型和默认的流动流体实现。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P): FluidBuilder<Flowing, P> = fluid(parent, currentName())
-
-	/** 为当前名称创建流体构建器，使用默认纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, typeFactory: FluidTypeFactory): FluidBuilder<Flowing, P> = fluid(parent, currentName(), typeFactory)
-
-	/** 为当前名称创建流体构建器，使用默认纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, P> = fluid(parent, currentName(), fluidType)
-
-	/** 为当前名称创建流体构建器，使用指定的源流体纹理和流动纹理，并使用默认流体类型和默认的流动流体实现。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<Flowing, P> = fluid(parent, currentName(), stillTexture, flowingTexture)
-
-	/** 为当前名称创建流体构建器，使用指定纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, stillTexture: Identifier, flowingTexture: Identifier, typeFactory: FluidTypeFactory): FluidBuilder<Flowing, P> =
-		fluid(parent, currentName(), stillTexture, flowingTexture, typeFactory)
-
-	/** 为当前名称创建流体构建器，使用指定纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, stillTexture: Identifier, flowingTexture: Identifier, fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, P> =
-		fluid(parent, currentName(), stillTexture, flowingTexture, fluidType)
-
-	/** 为当前名称创建流体构建器，使用指定纹理和默认流体类型，并由 [fluidFactory] 创建流动流体。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <T : BaseFlowingFluid, P : Any> fluid(parent: P, stillTexture: Identifier, flowingTexture: Identifier, fluidFactory: FluidFactory<T>): FluidBuilder<T, P> =
-		fluid(parent, currentName(), stillTexture, flowingTexture, fluidFactory)
-
-	/** 为当前名称创建流体构建器，使用指定纹理，并分别由 [typeFactory] 和 [fluidFactory] 创建流体类型和流动流体。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <T : BaseFlowingFluid, P : Any> fluid(parent: P, stillTexture: Identifier, flowingTexture: Identifier, typeFactory: FluidTypeFactory, fluidFactory: FluidFactory<T>): FluidBuilder<T, P> =
-		fluid(parent, currentName(), stillTexture, flowingTexture, typeFactory, fluidFactory)
-
-	/** 为当前名称创建流体构建器，使用指定纹理和 [fluidType] 提供的流体类型，并由 [fluidFactory] 创建流动流体。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <T : BaseFlowingFluid, P : Any> fluid(
-		parent: P,
-		stillTexture: Identifier,
-		flowingTexture: Identifier,
-		fluidType: NonNullSupplier<FluidType>,
-		fluidFactory: FluidFactory<T>,
-	): FluidBuilder<T, P> = fluid(parent, currentName(), stillTexture, flowingTexture, fluidType, fluidFactory)
-
-	/** 以 [name] 为注册名创建流体构建器，使用默认纹理、默认流体类型和默认的流动流体实现。调用构建器的 `build` 后返回 [parent]。默认纹理路径仍以当前名称为基础，须先调用 [object]。 */
-	open fun <P : Any> fluid(parent: P, name: String): FluidBuilder<Flowing, P> = fluid(parent, name, defaultStillTexture(), defaultFlowingTexture())
-
-	/** 以 [name] 为注册名创建流体构建器，使用默认纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。调用构建器的 `build` 后返回 [parent]。默认纹理路径仍以当前名称为基础，须先调用 [object]。 */
-	open fun <P : Any> fluid(parent: P, name: String, typeFactory: FluidTypeFactory): FluidBuilder<Flowing, P> = fluid(parent, name, defaultStillTexture(), defaultFlowingTexture(), typeFactory)
-
-	/** 以 [name] 为注册名创建流体构建器，使用默认纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。调用构建器的 `build` 后返回 [parent]。默认纹理路径仍以当前名称为基础，须先调用 [object]。 */
-	open fun <P : Any> fluid(parent: P, name: String, fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, P> = fluid(parent, name, defaultStillTexture(), defaultFlowingTexture(), fluidType)
-
-	private fun defaultStillTexture(): Identifier = Identifier.fromNamespaceAndPath(modid, "block/" + currentName() + "_still")
-
-	private fun defaultFlowingTexture(): Identifier = Identifier.fromNamespaceAndPath(modid, "block/" + currentName() + "_flow")
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定的源流体纹理和流动纹理，并使用默认流体类型和默认的流动流体实现。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, name: String, stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<Flowing, P> = entry<Fluid, Flowing, P, FluidBuilder<Flowing, P>>(
+	/** 按流体注册路径推导默认纹理，显式名称不依赖之前的 [object] 调用。 */
+	open fun <T : FlowingFluid, P : Any> fluid(parent: P, name: String, factory: FluidFactory<T>): FluidBuilder<T, P> = fluid(
+		parent,
 		name,
-	) { callback: BuilderCallback ->
-		FluidBuilder.create(
-			this,
-			parent,
-			name,
-			callback,
-			FluidTypeFactory(::FluidType),
-		)
-	}.model(stillTexture, flowingTexture)
+		Identifier.fromNamespaceAndPath(modid, "block/${name}_still"),
+		Identifier.fromNamespaceAndPath(modid, "block/${name}_flow"),
+		factory,
+	)
 
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和默认的流动流体实现，并由 [typeFactory] 创建流体类型。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, name: String, stillTexture: Identifier, flowingTexture: Identifier, typeFactory: FluidTypeFactory): FluidBuilder<Flowing, P> =
-		entry<Fluid, Flowing, P, FluidBuilder<Flowing, P>>(
-			name,
-		) { callback: BuilderCallback ->
-			FluidBuilder.create(
-				this,
-				parent,
-				name,
-				callback,
-				typeFactory,
-			)
-		}.model(stillTexture, flowingTexture)
+	/** 为当前名称创建使用指定纹理的流体子构建器。 */
+	open fun <P : Any> fluid(parent: P, stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<BaseFlowingFluid, P> = fluid(parent, currentName(), stillTexture, flowingTexture)
 
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和默认的流动流体实现，并复用 [fluidType] 提供的流体类型。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <P : Any> fluid(parent: P, name: String, stillTexture: Identifier, flowingTexture: Identifier, fluidType: NonNullSupplier<FluidType>): FluidBuilder<Flowing, P> =
-		entry<Fluid, Flowing, P, FluidBuilder<Flowing, P>>(
-			name,
-		) { callback: BuilderCallback ->
-			FluidBuilder.create(
-				this,
-				parent,
-				name,
-				callback,
-				fluidType,
-			)
-		}.model(stillTexture, flowingTexture)
+	/** 以指定名称和纹理创建流体子构建器。 */
+	open fun <P : Any> fluid(parent: P, name: String, stillTexture: Identifier, flowingTexture: Identifier): FluidBuilder<BaseFlowingFluid, P> =
+		fluid(parent, name, stillTexture, flowingTexture, ::BaseFlowingFluid)
 
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和默认流体类型，并由 [fluidFactory] 创建流动流体。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <T : BaseFlowingFluid, P : Any> fluid(parent: P, name: String, stillTexture: Identifier, flowingTexture: Identifier, fluidFactory: FluidFactory<T>): FluidBuilder<T, P> =
-		entry<Fluid, T, P, FluidBuilder<T, P>>(
-			name,
-		) { callback: BuilderCallback ->
-			FluidBuilder.create(
-				this,
-				parent,
-				name,
-				callback,
-				fluidFactory,
-			)
-		}.model(stillTexture, flowingTexture)
+	/** 为当前名称创建使用指定纹理和工厂的流体子构建器。 */
+	open fun <T : FlowingFluid, P : Any> fluid(parent: P, stillTexture: Identifier, flowingTexture: Identifier, factory: FluidFactory<T>): FluidBuilder<T, P> =
+		fluid(parent, currentName(), stillTexture, flowingTexture, factory)
 
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理，并分别由 [typeFactory] 和 [fluidFactory] 创建流体类型和流动流体。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <T : BaseFlowingFluid, P : Any> fluid(
-		parent: P,
-		name: String,
-		stillTexture: Identifier,
-		flowingTexture: Identifier,
-		typeFactory: FluidTypeFactory,
-		fluidFactory: FluidFactory<T>,
-	): FluidBuilder<T, P> = entry<Fluid, T, P, FluidBuilder<T, P>>(
-		name,
-	) { callback: BuilderCallback ->
-		FluidBuilder.create(
-			this,
-			parent,
-			name,
-			callback,
-			typeFactory,
-			fluidFactory,
-		)
-	}.model(stillTexture, flowingTexture)
-
-	/** 以 [name] 为注册名创建流体构建器，使用指定纹理和 [fluidType] 提供的流体类型，并由 [fluidFactory] 创建流动流体。调用构建器的 `build` 后返回 [parent]。 */
-	open fun <T : BaseFlowingFluid, P : Any> fluid(
-		parent: P,
-		name: String,
-		stillTexture: Identifier,
-		flowingTexture: Identifier,
-		fluidType: NonNullSupplier<FluidType>,
-		fluidFactory: FluidFactory<T>,
-	): FluidBuilder<T, P> = entry<Fluid, T, P, FluidBuilder<T, P>>(
-		name,
-	) { callback: BuilderCallback ->
-		FluidBuilder.create(
-			this,
-			parent,
-			name,
-			callback,
-			fluidType,
-			fluidFactory,
-		)
-	}.model(stillTexture, flowingTexture)
+	/** 创建单个流体注册条目，静止和流动纹理由客户端模型使用。 */
+	open fun <T : FlowingFluid, P : Any> fluid(parent: P, name: String, stillTexture: Identifier, flowingTexture: Identifier, factory: FluidFactory<T>): FluidBuilder<T, P> =
+		entry<Fluid, T, P, FluidBuilder<T, P>>(name) { callback -> FluidBuilder.create(this, parent, name, callback, factory) }.model(stillTexture, flowingTexture)
 
 	// 菜单
 
 	/** 使用当前条目名称创建普通菜单构建器。界面工厂仅在客户端取得。 */
-	open fun <T : AbstractContainerMenu, SC> menu(factory: MenuFactory<T>, screenFactory: NonNullSupplier<ScreenFactory<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
+	open fun <T : AbstractContainerMenu, SC> menu(factory: MenuFactory<T>, screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
 		menu(currentName(), factory, screenFactory)
 
 	/** 以 [name] 创建普通菜单构建器。界面工厂仅在客户端取得。 */
-	open fun <T : AbstractContainerMenu, SC> menu(name: String, factory: MenuFactory<T>, screenFactory: NonNullSupplier<ScreenFactory<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
+	open fun <T : AbstractContainerMenu, SC> menu(name: String, factory: MenuFactory<T>, screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
 		menu(self(), name, factory, screenFactory)
 
 	/** 使用当前条目名称创建普通菜单构建器，调用其 `build` 后返回 [parent]。 */
-	open fun <T : AbstractContainerMenu, SC, P : Any> menu(parent: P, factory: MenuFactory<T>, screenFactory: NonNullSupplier<ScreenFactory<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
+	open fun <T : AbstractContainerMenu, SC, P : Any> menu(parent: P, factory: MenuFactory<T>, screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
 		menu(parent, currentName(), factory, screenFactory)
 
 	/**
@@ -1296,7 +1138,7 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 		parent: P,
 		name: String,
 		factory: MenuFactory<T>,
-		screenFactory: NonNullSupplier<ScreenFactory<T, SC>>,
+		screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>,
 	): MenuBuilder<T, SC, P> where SC : Screen, SC : MenuAccess<T> = entry<MenuType<*>, MenuType<T>, P, MenuBuilder<T, SC, P>>(
 		name,
 	) { callback: BuilderCallback ->
@@ -1311,15 +1153,15 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 	}
 
 	/** 使用当前条目名称创建支持读取网络数据的菜单构建器。 */
-	open fun <T : AbstractContainerMenu, SC> menu(factory: ForgeMenuFactory<T>, screenFactory: NonNullSupplier<ScreenFactory<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
+	open fun <T : AbstractContainerMenu, SC> menu(factory: ForgeMenuFactory<T>, screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
 		menu(currentName(), factory, screenFactory)
 
 	/** 以 [name] 创建支持读取网络数据的菜单构建器。 */
-	open fun <T : AbstractContainerMenu, SC> menu(name: String, factory: ForgeMenuFactory<T>, screenFactory: NonNullSupplier<ScreenFactory<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
+	open fun <T : AbstractContainerMenu, SC> menu(name: String, factory: ForgeMenuFactory<T>, screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
 		menu(self(), name, factory, screenFactory)
 
 	/** 使用当前条目名称创建支持读取网络数据的菜单构建器，调用其 `build` 后返回 [parent]。 */
-	open fun <T : AbstractContainerMenu, SC, P : Any> menu(parent: P, factory: ForgeMenuFactory<T>, screenFactory: NonNullSupplier<ScreenFactory<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
+	open fun <T : AbstractContainerMenu, SC, P : Any> menu(parent: P, factory: ForgeMenuFactory<T>, screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>) where SC : Screen, SC : MenuAccess<T> =
 		menu(parent, currentName(), factory, screenFactory)
 
 	/**
@@ -1334,7 +1176,7 @@ abstract class AbstractRegistrate<S : AbstractRegistrate<S>> protected construct
 		parent: P,
 		name: String,
 		factory: ForgeMenuFactory<T>,
-		screenFactory: NonNullSupplier<ScreenFactory<T, SC>>,
+		screenFactory: NonNullSupplier<ScreenConstructor<T, SC>>,
 	): MenuBuilder<T, SC, P> where SC : Screen, SC : MenuAccess<T> = entry<MenuType<*>, MenuType<T>, P, MenuBuilder<T, SC, P>>(
 		name,
 	) { callback: BuilderCallback ->

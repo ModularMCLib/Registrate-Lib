@@ -51,10 +51,8 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		val parent: AbstractRegistrate<*>,
 		val existing: Map<ProviderType<*>, RegistrateProvider>,
 		val output: PackOutput,
-		/** 世界注册表查询，包含此提供器声明的前置依赖。 */
-		val worldLookupProvider: CompletableFuture<HolderLookup.Provider>,
-		/** 配方、进度和战利品等可重载注册表的基础查询。 */
-		val reloadableLookupProvider: CompletableFuture<HolderLookup.Provider>,
+		/** 本轮全部数据包注册表的查询，包含此提供器声明的前置依赖。 */
+		val registries: CompletableFuture<HolderLookup.Provider>,
 	) {
 		/** 获取本轮已经创建的前置提供器。所需的类型键不在上下文中时抛出 [NoSuchElementException]。 */
 		fun <R : RegistrateProvider> require(other: ProviderType<R>): R = other.cast(existing.getValue(other))
@@ -66,7 +64,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		fun create(parent: AbstractRegistrate<*>, output: PackOutput, provider: CompletableFuture<HolderLookup.Provider>): T
 
 		/** 从通用上下文提取服务端工厂所需的参数后创建提供器。 */
-		override fun create(context: Context<T>): T = create(context.parent, context.output, context.worldLookupProvider)
+		override fun create(context: Context<T>): T = create(context.parent, context.output, context.registries)
 
 		/** 将此工厂作为可登记的提供器类型键使用。 */
 		fun asProvider(): ProviderType<T> = this
@@ -106,7 +104,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 				it.type,
 				"items",
 				it.output,
-				it.worldLookupProvider,
+				it.registries,
 				it.require(BLOCK_TAGS).contentsGetter(),
 			)
 		}
@@ -189,7 +187,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 		/** 为内置或动态注册表登记按注册表键追加条目的标签提供器。已有提供器时复用其类型键。 */
 		@JvmStatic
 		fun <T : Any> registerTag(providerName: String, typeName: String, registryKey: ResourceKey<out Registry<T>>): ProviderType<KeyTags<T>> =
-			registerTag(providerName, registryKey) { KeyTags(it.parent, it.type, typeName, it.output, registryKey, it.worldLookupProvider) }
+			registerTag(providerName, registryKey) { KeyTags(it.parent, it.type, typeName, it.output, registryKey, it.registries) }
 
 		/** 组合所属模组、输出位置、已有依赖及查询，创建指定类型的数据提供器。 */
 		@JvmStatic
@@ -198,8 +196,7 @@ fun interface ProviderType<T : RegistrateProvider> : GeneratorType<T> {
 			parent: AbstractRegistrate<*>,
 			existing: Map<ProviderType<*>, RegistrateProvider>,
 			output: PackOutput,
-			worldLookupProvider: CompletableFuture<HolderLookup.Provider>,
-			reloadableLookupProvider: CompletableFuture<HolderLookup.Provider>,
-		): T = type.create(Context(type, parent, existing, output, worldLookupProvider, reloadableLookupProvider))
+			registries: CompletableFuture<HolderLookup.Provider>,
+		): T = type.create(Context(type, parent, existing, output, registries))
 	}
 }

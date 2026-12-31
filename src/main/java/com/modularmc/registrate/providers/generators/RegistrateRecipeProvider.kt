@@ -453,8 +453,8 @@ open class RegistrateRecipeProvider(private val owner: AbstractRegistrate<*>, pr
 
 	/** Generated override to expose protected method: [RecipeProvider.trimSmithing]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
-	public override fun trimSmithing(trimTemplate: Item, patternId: ResourceKey<TrimPattern>, id: ResourceKey<Recipe<*>>) {
-		super.trimSmithing(trimTemplate, patternId, id)
+	public override fun trimSmithing(trimTemplateId: ResourceKey<Item>, patternId: ResourceKey<TrimPattern>, id: ResourceKey<Recipe<*>>) {
+		super.trimSmithing(trimTemplateId, patternId, id)
 	}
 
 	/** Generated override to expose protected method: [RecipeProvider.twoByTwoPacker]  */
