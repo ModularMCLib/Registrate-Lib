@@ -16,7 +16,6 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition
 
 import java.util.function.Consumer
 import java.util.stream.Stream
-import javax.annotation.processing.Generated
 
 /** 生成所属模组的实体掉落表，使用当前数据生成轮次的注册表查询。 */
 open class RegistrateEntityLootTables(provider: HolderLookup.Provider, private val parent: AbstractRegistrate<*>, private val callback: Consumer<RegistrateEntityLootTables>) :
@@ -47,26 +46,13 @@ open class RegistrateEntityLootTables(provider: HolderLookup.Provider, private v
 	/** 返回实体掉落表使用的实体类型注册表查询。 */
 	fun entityLookup(): HolderLookup<EntityType<*>> = entityLookup
 
-	// GENERATED OVERRIDE START
-
 	public override fun killedByFrog(entityTypes: HolderGetter<EntityType<*>>): LootItemCondition.Builder = super.killedByFrog(entityTypes)
 
-	/** Generated override to expose protected method: [EntityLootSubProvider.add]  */
-	@Generated(
-		value = ["com.modularmc.registrate.test.meta.UpdateEntityLootTables"],
-		date = "Tue, 28 Apr 2026 01:45:14 GMT",
-	)
 	public override fun add(entityType: EntityType<*>, builder: LootTable.Builder) {
 		super.add(entityType, builder)
 	}
 
-	/** Generated override to expose protected method: [EntityLootSubProvider.add]  */
-	@Generated(
-		value = ["com.modularmc.registrate.test.meta.UpdateEntityLootTables"],
-		date = "Tue, 28 Apr 2026 01:45:14 GMT",
-	)
 	public override fun add(entityType: EntityType<*>, defaultLootTable: ResourceKey<LootTable>, builder: LootTable.Builder) {
 		super.add(entityType, defaultLootTable, builder)
 	}
-	// GENERATED OVERRIDE END
 }
