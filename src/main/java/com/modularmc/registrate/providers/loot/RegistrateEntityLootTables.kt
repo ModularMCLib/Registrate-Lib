@@ -3,9 +3,10 @@ package com.modularmc.registrate.providers.loot
 import com.modularmc.registrate.AbstractRegistrate
 
 import net.minecraft.core.HolderGetter
-import net.minecraft.core.HolderLookup
 import net.minecraft.core.registries.Registries
 import net.minecraft.data.loot.EntityLootSubProvider
+import net.minecraft.data.loot.LootTableSubProvider
+import net.minecraft.data.worldgen.BootstrapContextAccess
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.flag.FeatureFlags
@@ -19,13 +20,9 @@ import java.util.stream.Stream
 import javax.annotation.processing.Generated
 
 /** 生成所属模组的实体掉落表，使用当前数据生成轮次的注册表查询。 */
-open class RegistrateEntityLootTables(provider: HolderLookup.Provider, private val parent: AbstractRegistrate<*>, private val callback: Consumer<RegistrateEntityLootTables>) :
-	EntityLootSubProvider(FeatureFlags.REGISTRY.allFlags(), provider),
-	RegistrateLootTables {
-	private val itemLookup = registries.lookupOrThrow(Registries.ITEM)
-	private val blockLookup = registries.lookupOrThrow(Registries.BLOCK)
-	private val entityLookup = registries.lookupOrThrow(Registries.ENTITY_TYPE)
-
+open class RegistrateEntityLootTables(output: LootTableSubProvider.Context, private val parent: AbstractRegistrate<*>, private val callback: Consumer<RegistrateEntityLootTables>) :
+	EntityLootSubProvider(FeatureFlags.REGISTRY.allFlags(), output),
+	BootstrapContextAccess by output {
 	/** 执行本轮实体掉落表的生成回调。 */
 	override fun generate() {
 		callback.accept(this)
@@ -35,21 +32,18 @@ open class RegistrateEntityLootTables(provider: HolderLookup.Provider, private v
 	override fun getKnownEntityTypes(): Stream<EntityType<*>> = parent.getAll<EntityType<*>, EntityType<*>>(Registries.ENTITY_TYPE).stream()
 		.map { it.get() }
 
-	/** 返回实体掉落表生成时使用的注册表查询集合。 */
-	fun getRegistries(): HolderLookup.Provider = registries
-
 	/** 返回实体掉落表使用的物品注册表查询。 */
-	fun itemLookup(): HolderLookup<Item> = itemLookup
+	fun itemLookup(): HolderGetter<Item> = items
 
 	/** 返回实体掉落表使用的方块注册表查询。 */
-	fun blockLookup(): HolderLookup<Block> = blockLookup
+	fun blockLookup(): HolderGetter<Block> = lookup(Registries.BLOCK)
 
 	/** 返回实体掉落表使用的实体类型注册表查询。 */
-	fun entityLookup(): HolderLookup<EntityType<*>> = entityLookup
+	fun entityLookup(): HolderGetter<EntityType<*>> = entityTypes
 
 	// GENERATED OVERRIDE START
 
-	public override fun killedByFrog(entityTypes: HolderGetter<EntityType<*>>): LootItemCondition.Builder = super.killedByFrog(entityTypes)
+	public override fun killedByFrog(): LootItemCondition.Builder = super.killedByFrog()
 
 	/** Generated override to expose protected method: [EntityLootSubProvider.add]  */
 	@Generated(

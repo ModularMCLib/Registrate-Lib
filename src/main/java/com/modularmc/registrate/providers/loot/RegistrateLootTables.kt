@@ -1,19 +1,20 @@
 package com.modularmc.registrate.providers.loot
 
-import net.minecraft.core.WritableRegistry
+import net.minecraft.core.HolderLookup
 import net.minecraft.data.loot.LootTableSubProvider
 import net.minecraft.world.level.storage.loot.LootTable
 import net.minecraft.world.level.storage.loot.ValidationContextSource
 
 /**
- * 生成某一类掉落表。实现可在本轮数据生成收集完全部掉落表后执行校验。
+ * 需要额外校验的掉落表子提供器。NeoForge 完成注册表引导后，每种类型执行一次校验。
+ * 仅在数据生成期间使用，校验时不再向引导上下文写入条目。
  */
 interface RegistrateLootTables : LootTableSubProvider {
 	/**
 	 * 校验本轮生成的掉落表，并将发现的问题写入指定上下文。
 	 *
-	 * @param tables 本轮收集到的掉落表注册表
+	 * @param tables 共享的可重载注册表只读查询，包含原版及其他模组的条目
 	 * @param validationContext 用于记录问题的校验上下文
 	 */
-	fun validate(tables: WritableRegistry<LootTable>, validationContext: ValidationContextSource) {}
+	fun validate(tables: HolderLookup.RegistryLookup<LootTable>, validationContext: ValidationContextSource)
 }

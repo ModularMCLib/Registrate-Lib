@@ -1,4 +1,4 @@
-# 26.1 本地化与迁移
+# 26.3 本地化与迁移
 
 ## 配置源语言
 
@@ -197,6 +197,27 @@ annotation class VariantFrFR(val id: String, val value: String)
 - 已有样例沿用原注册 ID 和原生翻译 Key。BlockItem 复用方块名称时，复用同一个 Key。
 - 混合源码项目可在 Java 的 `@Mod` 入口创建 `Registrate` 并把它传给 Kotlin 注册类。测试模组用同一实例注册 `testmod:magic_item_model`，GameTest 从 Java 入口的实例查找该方块，并核对 BlockItem 的 `block.testmod.magic_item_model`。
 - 同一个 Registrate 实例内，同一注册表的重复 ID 会在提交时失败。不同注册表可以使用相同的名称。
+
+## 从 26.2 迁移到 26.3
+
+把依赖切换到 `registratelib-26.3`，直接引用 MMCLUtils 的项目同步改用 `mmclutils-26.3`，使用 Java 25 重新编译。语言注解、枚举翻译键和链式本地化调用保持不变。
+
+- 手动添加标签或设置创造模式标签页时，用 `entry.key()` 取得非空的注册键。
+- 物品组件可直接使用 `cookingFuel(key)` 和 `compostable(key)`。继续使用 `burnTime(ticks)` 或自定义堆肥概率时，重新运行 DataGen 并打包生成的 `context_int_provider` 数据，移除旧版燃料和堆肥数据映射。农民村民的堆肥权限可[单独设置](advanced.md#物品组件与数据映射--item-components-and-data-maps)。
+- `makeDatapackRegistry` 创建世界注册表，`makeReloadableRegistry` 创建服务端可重载注册表。将 `RegistrateDatapackProvider` 和 `getDatapackRegistryProviders()` 的调用迁至 `ProviderType.DYNAMIC` 回调，通过 `entries.add(...)` 登记条目或维度。`DataProviderInitializer.add` 接收 `SingleRegistryBootstrap`。
+- `DYNAMIC`、`RECIPE`、`ADVANCEMENT` 和 `LOOT` 在 `GatherDataRegistryEntriesEvent` 收集，使用回调参数执行查询。移除对 `RECIPE_RUNNER` 的依赖。通用提供器的工厂参数由 `GeneratorData` 改为 `ProviderType.Context`，通过 `worldLookupProvider()` 和 `reloadableLookupProvider()` 分别取得两层查询。自行调用 `ProviderType.create` 时需传入两组查询。
+- 配方仍可调用 `.save(prov)`，带条件的配方及解锁进度共用加载条件。独立进度使用 `.save(adv, id, conditions...)` 或 `holder.register(adv, conditions...)`。根进度改用 `rootDisplay`，背景标识省略 `textures/` 和 `.png`。详见[数据提供者](providers.md)。
+- 自定义 `LootType.register` 工厂接收 `LootTableSubProvider.Context`、所属 `AbstractRegistrate` 和生成回调。通过 `lookup(Registries.ENCHANTMENT)` 等方法查找条目，整型数量用 `ContextIntProviders`，浮点倍率用 `ContextFloatProviders`。普通子提供器实现 `LootTableSubProvider.run()`。需要额外校验时实现 `RegistrateLootTables`，`validate` 收到包含原版和各模组条目的只读查询。
+
+## 从 26.1 迁移到 26.2
+
+语言注解、枚举翻译键和链式本地化调用保持不变。把依赖切换到 `registratelib-26.2`，使用 Java 25 重新编译。直接依赖 MMCLUtils 的项目也要改用 `mmclutils-26.2`。
+
+- 构建器仍使用 `.tag(...)`。手动生成标签时，把 `provider.tag(tag).add(entry.get())` 改为 `provider.tag(tag).add(entry.getKey())`，并确保条目和标签属于同一个注册表。
+- 需要调用 `tag(...)` 的回调可以让编译器推导类型。显式引用 `RegistrateTagsProvider.Key`、`Intrinsic` 或 `IntrinsicTags` 时，改用 `RegistrateTagsProvider.KeyTags<T>`。物品标签仍使用 `RegistrateItemTagsProvider`，可继续调用 `copy(...)`。
+- 自定义标签提供者的 `registerIntrinsicTag` 和 `registerDynamicTag` 统一为 `ProviderType.registerTag(providerName, typeName, registryKey)`，不再传入注册表实例。详见[数据提供者](providers.md)。
+- 进度条件的 `Criterion`、`EnterBlockTrigger` 和 `InventoryChangeTrigger` 移至 `net.minecraft.advancements.triggers`。`ItemPredicate` 和 `MinMaxBounds` 移至 `net.minecraft.advancements.predicates`。
+- 自定义维度的 `infiniburn` 参数需要 `HolderSet<Block>`。示例通过 `context.lookup(Registries.BLOCK).getOrThrow(BlockTags.INFINIBURN_OVERWORLD)` 取得集合。原版方块实体类型常量改从 `BlockEntityTypes` 读取。
 
 ## 从 1.21.1 迁移到 26.1
 
