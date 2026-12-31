@@ -197,7 +197,7 @@ REGISTRATE.block("my_block", MyBlock::new)
 REGISTRATE.addDataGenerator(ProviderType.RECIPE, recipes -> {
     // 在配方回调中解析物品和标签 / Resolve items and tags in the recipe callback
     var input = DataIngredient.items(MY_ITEM.get());
-    var planks = DataIngredient.tag(recipes.itemLookup().getOrThrow(ItemTags.PLANKS));
+    var planks = DataIngredient.tag(recipes.lookup(Registries.ITEM).getOrThrow(ItemTags.PLANKS));
 
     recipes.shapeless(RecipeCategory.MISC, MY_OTHER_ITEM.get())
             .requires(input.toVanilla())
