@@ -7,7 +7,6 @@ import com.modularmc.registrate.util.nullness.NonNullConsumer
 
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.registries.Registries
-import net.minecraft.data.loot.LootTableProvider
 import net.minecraft.data.loot.LootTableProvider.SubProviderEntry
 import net.minecraft.data.loot.LootTableSubProvider
 import net.minecraft.util.ProblemReporter
@@ -87,7 +86,7 @@ open class RegistrateLootTableProvider(private val parent: AbstractRegistrate<*>
 				add(SubProviderEntry({ output -> LootTableSubProvider { actions.forEach { it.accept(output) } } }, set))
 			}
 		}
-		if (tables.isNotEmpty()) entries.add(Registries.LOOT_TABLE, LootTableProvider(emptySet(), tables))
+		if (tables.isNotEmpty()) entries.lootTable(tables.first(), *tables.drop(1).toTypedArray())
 	}
 
 	internal fun validate(registries: HolderLookup.Provider) {

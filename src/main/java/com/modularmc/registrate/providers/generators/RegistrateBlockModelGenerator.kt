@@ -86,13 +86,13 @@ open class RegistrateBlockModelGenerator private constructor(
 		get() = withBuilder(ExtendedModelTemplateBuilder())
 
 	/** 从原版模型模板开始配置模型，调用方可以继续绑定纹理槽。 */
-	fun withParent(template: ModelTemplate): RegistrateLegacyBlockModelBuilder = withBuilder(ExtendedModelTemplateBuilder.of(template))
+	fun withParent(template: ModelTemplate): RegistrateLegacyBlockModelBuilder = withBuilder(template.extend())
 
 	/** 基于指定模板和已有纹理映射配置模型。 */
-	fun withParent(template: ModelTemplate, texture: TextureMapping): RegistrateLegacyBlockModelBuilder = withBuilder(ExtendedModelTemplateBuilder.of(template), texture)
+	fun withParent(template: ModelTemplate, texture: TextureMapping): RegistrateLegacyBlockModelBuilder = withBuilder(template.extend(), texture)
 
 	/** 从已有的带纹理模型继承模板和纹理映射，随后可继续配置。 */
-	fun withParent(model: TexturedModel): RegistrateLegacyBlockModelBuilder = withBuilder(ExtendedModelTemplateBuilder.of(model.template), model.mapping)
+	fun withParent(model: TexturedModel): RegistrateLegacyBlockModelBuilder = withBuilder(model.template.extend(), model.mapping)
 
 	/** 按已注册方块的标识构造默认纹理引用。 */
 	fun blockTexture(block: Block): Material = TextureMapping.getBlockTexture(block)
@@ -107,17 +107,17 @@ open class RegistrateBlockModelGenerator private constructor(
 
 	/** 由 [texture] 为方块写出带纹理模型，再登记只引用该模型的方块状态。 */
 	fun generate(block: Block, texture: TexturedModel.Provider) {
-		blockStateOutput.accept(createSimpleBlock(block, plainVariant(texture.create(block, modelOutput))))
+		createTrivialBlock(block, texture)
 	}
 
 	/** 生成原木的轴向模型。侧面使用方块默认纹理，端面使用 `_top` 纹理。 */
 	fun generateLogBlock(block: RotatedPillarBlock) {
-		generateAxisBlock(block, blockTexture(block), blockTexture(block, "_top"))
+		createRotatedPillarWithHorizontalVariant(block, TexturedModel.COLUMN_ALT, TexturedModel.COLUMN_HORIZONTAL_ALT)
 	}
 
 	/** 分别以 [side] 和 [end] 填充轴向模型的侧面和端面，生成垂直及水平状态。 */
 	@JvmOverloads
-	fun generateAxisBlock(block: RotatedPillarBlock, side: Material = blockTexture(block, "_side"), end: Material = blockTexture(block, "_end")) {
+	fun generateAxisBlock(block: RotatedPillarBlock, side: Material = TextureMapping.getBlockTexture(block, "_side"), end: Material = TextureMapping.getBlockTexture(block, "_end")) {
 		generateAxisBlockInternal(block, side, end, ModelTemplates.CUBE_COLUMN, ModelTemplates.CUBE_COLUMN_HORIZONTAL)
 	}
 
@@ -168,7 +168,8 @@ open class RegistrateBlockModelGenerator private constructor(
 	/** 为使用六向朝向属性的方块生成状态。[angleOffsetY] 用于调整水平方向的旋转。 */
 	@JvmOverloads
 	fun generateDirectionalBlock(block: Block, model: MultiVariant, angleOffsetY: Int = DEFAULT_ANGLE_OFFSET) {
-		blockStateOutput.accept(MultiVariantGenerator.dispatch(block, model).with(rotationFacing(angleOffsetY)))
+		val rotation = if (angleOffsetY == DEFAULT_ANGLE_OFFSET) ROTATIONS_COLUMN_WITH_FACING else rotationFacing(angleOffsetY)
+		blockStateOutput.accept(MultiVariantGenerator.dispatch(block, model).with(rotation))
 	}
 
 	/** 用同一纹理生成楼梯的侧面、底面和顶面。 */
@@ -308,8 +309,7 @@ open class RegistrateBlockModelGenerator private constructor(
 
 	/** 用柱体和连接部件生成四向连接方块，连接部件按各方向的连接属性显示。 */
 	fun generateFourWayBlock(block: CrossCollisionBlock, post: MultiVariant, side: MultiVariant) {
-		val builder = MultiPartGenerator.multiPart(block).with(post)
-		generateFourWayMultipart(builder, side)
+		blockStateOutput.accept(createFence(block, post, side))
 	}
 
 	/** 将单个连接部件接入四个水平连接属性，按方向应用对应旋转。 */
