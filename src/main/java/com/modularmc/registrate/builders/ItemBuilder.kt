@@ -122,7 +122,7 @@ open class ItemBuilder<T : Item, P : Any> protected constructor(
 	 */
 	open fun defaultModel(): ItemBuilder<T, P> = model {
 		NonNullBiConsumer { ctx, provider ->
-			provider.generateFlatItem(ctx.get(), provider.modItemTexture(ctx.name))
+			provider.generateFlatItem(ctx.get(), ModelTemplates.FLAT_ITEM)
 		}
 	}
 
