@@ -9,11 +9,11 @@ import com.modularmc.registrate.util.nullness.NonNullSupplier
 
 import net.minecraft.advancements.Advancement
 import net.minecraft.advancements.AdvancementHolder
-import net.minecraft.advancements.Criterion
-import net.minecraft.advancements.criterion.EnterBlockTrigger
-import net.minecraft.advancements.criterion.InventoryChangeTrigger
-import net.minecraft.advancements.criterion.ItemPredicate
-import net.minecraft.advancements.criterion.MinMaxBounds
+import net.minecraft.advancements.predicates.ItemPredicate
+import net.minecraft.advancements.predicates.MinMaxBounds
+import net.minecraft.advancements.triggers.Criterion
+import net.minecraft.advancements.triggers.EnterBlockTrigger
+import net.minecraft.advancements.triggers.InventoryChangeTrigger
 import net.minecraft.core.Holder
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.registries.BuiltInRegistries
@@ -439,6 +439,13 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 			.save(this, safeKey(result.get()))
 	}
 
+	/** 沿用持有去皮原木的解锁条件，直接保存悬挂式告示牌配方。 */
+	open fun hangingSign(result: ItemLike, ingredient: ItemLike) {
+		hangingSignBuilder(result, Ingredient.of(ingredient))
+			.unlockedBy("has_stripped_logs", has(ingredient))
+			.save(output)
+	}
+
 	// @formatter:off
 	// GENERATED START - DO NOT EDIT BELOW THIS LINE
 
@@ -562,11 +569,9 @@ open class RegistrateRecipeProvider(private val runner: RegistrateRecipeRunner, 
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
 	public override fun signBuilder(result: ItemLike, planks: Ingredient): RecipeBuilder = super.signBuilder(result, planks)
 
-	/** Generated override to expose protected method: [RecipeProvider.hangingSign]  */
-	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")
-	public override fun hangingSign(result: ItemLike, ingredient: ItemLike) {
-		super.hangingSign(result, ingredient)
-	}
+	/** Exposes [RecipeProvider.hangingSignBuilder]. */
+	@Generated(value = ["com.modularmc.registratetest.meta.UpdateRecipeProvider"])
+	public override fun hangingSignBuilder(result: ItemLike, ingredient: Ingredient): RecipeBuilder = super.hangingSignBuilder(result, ingredient)
 
 	/** Generated override to expose protected method: [RecipeProvider.colorItemWithDye]  */
 	@Generated(value = ["com.modularmc.registrate.test.meta.UpdateRecipeProvider"], date = "Sun, 19 Apr 2026 10:13:58 GMT")

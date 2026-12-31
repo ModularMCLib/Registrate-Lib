@@ -23,7 +23,7 @@ import com.modularmc.registrate.util.entry.*;
 
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementType;
-import net.minecraft.advancements.criterion.InventoryChangeTrigger;
+import net.minecraft.advancements.triggers.InventoryChangeTrigger;
 import net.minecraft.client.color.block.BlockTintSources;
 import net.minecraft.client.color.item.Constant;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -82,6 +82,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -415,7 +416,7 @@ public class TestMod {
                                             /* 最低纵坐标 */ -64,
                                             /* 世界高度 */ 384,
                                             /* 可用逻辑高度 */ 384,
-                                            /* 永燃方块标签 */ BlockTags.INFINIBURN_OVERWORLD,
+                                            /* 永燃方块标签 */ context.lookup(Registries.BLOCK).getOrThrow(BlockTags.INFINIBURN_OVERWORLD),
                                             /* 环境光亮度 */ 0F,
                                             new DimensionType.MonsterSettings(
                                                     /* 怪物生成的光照判定 */ UniformInt.of(0, 7),
@@ -484,7 +485,7 @@ public class TestMod {
         testblock.asStackTemplate();
         testitem.is(Items.SNOWBALL);
         testblockitem.is(Items.STONE);
-        testblockbe.is(BlockEntityType.CHEST);
+        testblockbe.is(BlockEntityTypes.CHEST);
         // testbiome.is(Feature.BAMBOO); // 此用法无法通过编译
         if (testfluid.getBucket().isPresent()) throw new IllegalStateException("Expected no bucket entry for test fluid");
         if (testfluid.getSiblingOptional(Registries.ITEM).isPresent()) throw new IllegalStateException("Expected no item sibling for test fluid");

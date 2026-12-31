@@ -1,11 +1,10 @@
 package com.modularmc.registrate.providers
 
 import com.modularmc.registrate.AbstractRegistrate
-import com.modularmc.registrate.providers.RegistrateTagsProvider.IntrinsicTags
+import com.modularmc.registrate.providers.RegistrateTagsProvider.KeyTags
 import com.modularmc.registrate.providers.core.ProviderType
 
 import net.minecraft.core.HolderLookup
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.data.PackOutput
 import net.minecraft.data.tags.TagsProvider.TagLookup
@@ -25,9 +24,7 @@ open class RegistrateItemTagsProvider(
 	output: PackOutput,
 	registriesLookup: CompletableFuture<HolderLookup.Provider>,
 	private val blockTags: CompletableFuture<TagLookup<Block>>,
-) : IntrinsicTags<Item>(owner, type, name, output, Registries.ITEM, registriesLookup, { item ->
-	BuiltInRegistries.ITEM.getResourceKey(item).orElseThrow { IllegalStateException("Cannot generate tags for unregistered item: $item") }
-}) {
+) : KeyTags<Item>(owner, type, name, output, Registries.ITEM, registriesLookup) {
 	private val tagsToCopy = Object2ObjectOpenHashMap<TagKey<Block>, TagKey<Item>>()
 
 	/** 将 [sourceTag] 的方块标签条目复制到 [targetTag]。再次配置相同来源时采用最后指定的目标。 */
