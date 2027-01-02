@@ -22,15 +22,12 @@ object RegistrationRuntimeTests {
 	@JvmStatic
 	@GameTest
 	@EmptyTemplate(floor = true)
-	@TestHolder(description = ["Ensure block item lang reuse and fluid optional helpers behave as expected"])
+	@TestHolder(description = ["Ensure block items have independent translation keys and fluid optional helpers behave as expected"])
 	fun ensureItemAndFluidHelpers(test: DynamicTest) {
 		test.onGameTest { helper ->
 			val mod = TestMod.instance()
-			helper.assertValueEqual(
-				mod.testblock.get().descriptionId,
-				mod.testblockitem.asStack().item.descriptionId,
-				"Block item should reuse the block description key",
-			)
+			helper.assertValueEqual("block.testmod.testblock", mod.testblock.get().descriptionId, "Block translation key")
+			helper.assertValueEqual("item.testmod.testblock", mod.testblockitem.asStack().item.descriptionId, "Block item translation key")
 			helper.assertTrue(mod.testfluid.getBlock<Block>().isEmpty, "No block entry for the test fluid")
 			helper.assertTrue(mod.testfluid.getBucket<Item>().isEmpty, "No bucket for noBucket()")
 			val supplierFluid = mod.kotlinEntries.supplierFluid
@@ -61,9 +58,9 @@ object RegistrationRuntimeTests {
 			helper.assertValueEqual("testblockentity", kotlinEntries.standaloneBlockEntity.id.path, "Standalone block entity registration path")
 			helper.assertValueEqual("testcustom", mod.testcustom.id.path, "Custom registry entry path")
 			helper.assertValueEqual(
-				"block.testmod.magic_item_model",
+				"item.testmod.magic_item_model",
 				kotlinEntries.magicItemModelTest.asStack().item.descriptionId,
-				"Magic item-model block description key",
+				"Magic item-model block item translation key",
 			)
 			helper.assertTrue(
 				mod.registrate().get<Block, Block>("magic_item_model", Registries.BLOCK) === kotlinEntries.magicItemModelTest,
