@@ -3,6 +3,7 @@ package com.modularmc.registrate.internal
 import com.modularmc.registrate.internal.util.DebugMarkers
 import com.modularmc.registrate.internal.util.RegistrateLogger
 import com.modularmc.registrate.localization.EntryLocalization
+import com.modularmc.registrate.localization.TranslationSource.Kind
 import com.modularmc.registrate.util.entry.EntryMetadata
 import com.modularmc.registrate.util.entry.RegistryEntry
 import com.modularmc.registrate.util.nullness.NonNullConsumer
@@ -10,8 +11,10 @@ import com.modularmc.registrate.util.nullness.NonNullFunction
 import com.modularmc.registrate.util.nullness.NonNullSupplier
 
 import net.minecraft.core.Registry
+import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
+import net.minecraft.world.item.BlockItem
 import net.neoforged.neoforge.registries.DeferredHolder
 import net.neoforged.neoforge.registries.RegisterEvent
 
@@ -152,10 +155,20 @@ class RegistrationTracker(private val modId: String) {
 	fun forEachLocalization(action: BiConsumer<RegistryEntry<*, *>, EntryLocalization>) {
 		for (row in registrations.values) {
 			for (registration in row.values) {
-				val localization = registration.metadata.localization() ?: continue
+				val localization = registration.localization() ?: continue
 				action.accept(registration.delegate, localization)
 			}
 		}
+	}
+
+	// 方块物品可能先于方块提交。在 DataGen 时读取方块最终的声明，保留物品自己的翻译键。
+	private fun Registration<*, *>.localization(): EntryLocalization? {
+		val own = metadata.localization() ?: return null
+		if (registry !== Registries.ITEM || own.kind != Kind.AUTOMATIC) return own
+		val block = registrations[Registries.BLOCK]?.get(identifier.path) ?: return own
+		val item = delegate.get()
+		if (item !is BlockItem || item.block !== block.delegate.get()) return own
+		return block.metadata.localization()?.copy(key = own.key)
 	}
 
 	/** 添加在条目注册时执行的回调。条目尚未提交时先按注册表和名称暂存。 */

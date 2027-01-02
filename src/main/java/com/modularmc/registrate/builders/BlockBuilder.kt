@@ -77,7 +77,7 @@ open class BlockBuilder<T : Block, P : Any> protected constructor(
 	}
 
 	/**
-	 * 用默认配置提交此方块的 [BlockItem]。物品沿用方块的翻译键。
+	 * 用默认配置提交此方块的 [BlockItem]，物品使用独立的翻译键并共享方块的翻译声明。
 	 *
 	 * @return 当前构建器
 	 * @see item
@@ -85,7 +85,7 @@ open class BlockBuilder<T : Block, P : Any> protected constructor(
 	open fun simpleItem(): BlockBuilder<T, P> = item().build()
 
 	/**
-	 * 创建标准 [BlockItem] 的构建器，便于继续配置物品。默认使用方块的翻译键。
+	 * 创建标准 [BlockItem] 的构建器，便于继续配置物品。
 	 *
 	 * @return 方块物品的 [ItemBuilder]
 	 */
@@ -99,7 +99,7 @@ open class BlockBuilder<T : Block, P : Any> protected constructor(
 	)
 
 	/**
-	 * 使用指定工厂创建方块物品构建器。默认使用简单的方块物品模型，并沿用方块的翻译键。
+	 * 使用指定工厂创建方块物品构建器。默认使用简单的方块物品模型，同名 [BlockItem] 共享方块的翻译声明。
 	 *
 	 * @param I 物品类型
 	 * @param factory 接收方块和物品属性并创建物品的工厂
@@ -108,8 +108,7 @@ open class BlockBuilder<T : Block, P : Any> protected constructor(
 	open fun <I : Item> item(factory: NonNullBiFunction<in T, Item.Properties, out I>): ItemBuilder<I, BlockBuilder<T, P>> = owner.item(
 		this,
 		name,
-	) { p: Item.Properties -> factory.apply(entry, p.useBlockDescriptionPrefix()) }
-		.removeData(ProviderType.LANG)
+	) { properties -> factory.apply(entry, properties) }
 		.model {
 			NonNullBiConsumer { ctx: DataGenContext<Item, I>, prov: RegistrateItemModelGenerator ->
 				val item = ctx.get()

@@ -294,6 +294,7 @@ public class TestMod {
             .item()
             .model(() -> Client::testBlockModel)
             .build()
+            .localization(text -> text.source("Test Block").translation(MinecraftLocale.ZH_CN, "测试方块"))
             .blockEntity(TestBlockEntity::new)
             .renderer(() -> TestBlockEntityRenderer::new)
             .build()
